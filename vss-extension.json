@@ -1,0 +1,27 @@
+{
+  "manifestVersion": 1,
+  "id": "print-pdf-button",
+  "publisher": "elcaInformatik",
+  "version": "0.1.4",
+  "name": "Print PDF React Panel",
+  "description": "Adds a Print PDF button to a custom React panel in work items.",
+  "targets": [{ "id": "Microsoft.VisualStudio.Services" }],
+  "icons": { "default": "public/icon.jpg" },
+  "categories": ["Azure Boards"],
+  "contributions": [
+    {
+      "id": "printPdfPanel",
+      "type": "ms.vss-work-web.work-item-form-group",
+      "targets": ["ms.vss-work-web.work-item-form"],
+      "properties": {
+        "name": "Print PDF Section",
+        "uri": "src/index.html"
+      }
+    }
+  ],
+  "files": [
+    { "path": "src/index.html", "addressable": true },
+    { "path": "dist", "addressable": true },
+    { "path": "public", "addressable": true }
+  ]
+}
