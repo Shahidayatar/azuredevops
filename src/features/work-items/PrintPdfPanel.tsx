@@ -4,7 +4,7 @@ export const PrintPdfPanel: React.FC = () => {
   return (
     <div style={{ padding: "10px" }}>
       <button
-        onClick={() => alert("Print PDF button clicked! (POC only with react. test action withou npm run build)") }
+        onClick={() => alert("Print PDF button clicked! (POC only with react. testing out our Azure Pipelines. see why not triggering)") }
         style={{
           backgroundColor: "#0078d4",
           color: "#fff",
