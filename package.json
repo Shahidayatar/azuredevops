@@ -8,6 +8,7 @@
   "dependencies": {
     "azure-devops-extension-api": "^4.258.0",
     "azure-devops-extension-sdk": "^3.0.0",
+    "html2canvas": "^1.4.1",
     "jspdf": "^3.0.1",
     "react": "^18.0.0",
     "react-dom": "^18.0.0"
