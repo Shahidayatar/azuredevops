@@ -1,9 +1,13 @@
+// debugging and comment removed 
 import React from "react";
 import { jsPDF } from "jspdf";
 import * as SDK from "azure-devops-extension-sdk";
-import { getWorkItemFields, getCurrentWorkItemId } from "../../common/api";
+import { getWorkItemFields, getCurrentWorkItemId, getCurrentProjectName } from "../../common/api";
+import { generatePdfFilename } from "../../common/utils";
 import { IWorkItemFormService, WorkItemTrackingServiceIds, WorkItemField } from "azure-devops-extension-api/WorkItemTracking";
+
 type ImageDims = { width: number; height: number };
+
 interface TextStyle {
   fontWeight: string;
   fontStyle: string;
@@ -12,6 +16,7 @@ interface TextStyle {
   fontSize: number;
   textDecoration: string;
 }
+
 interface RenderContext {
   x: number;
   y: number;
@@ -21,220 +26,59 @@ interface RenderContext {
   lineHeight: number;
   style: TextStyle;
 }
+
 export const PrintPdfPanel: React.FC = () => {
   const handlePrint = async () => {
-    console.log("🚀 PDF Print Started");
-    console.log("📋 jsPDF version:", require('jspdf/package.json').version);
-    
-    // Analyze what fonts Azure DevOps is using
-    console.log("🔍 Analyzing Azure DevOps fonts...");
-    const bodyStyle = window.getComputedStyle(document.body);
-    console.log("🌐 Page body font:", bodyStyle.fontFamily);
-    console.log("🌐 Page body font size:", bodyStyle.fontSize);
-    
-    // Check common Azure DevOps elements for description field specifically
-    const descriptionElements = document.querySelectorAll(
-      '[aria-label*="Description"], ' +
-      '.work-item-form-description, ' +
-      '.ms-TextField-description, ' +
-      '.work-item-description, ' +
-      '.witform-description, ' +
-      'textarea[name*="description"], ' +
-      'div[contenteditable="true"]'
-    );
-    
-    console.log("🔍 Found", descriptionElements.length, "potential description elements");
-    
-    if (descriptionElements.length > 0) {
-      descriptionElements.forEach((el, index) => {
-        const elementStyle = window.getComputedStyle(el);
-        console.log(`📝 Description element ${index + 1}:`, {
-          fontFamily: elementStyle.fontFamily,
-          fontSize: elementStyle.fontSize,
-          fontWeight: elementStyle.fontWeight,
-          element: el.tagName,
-          className: el.className,
-          ariaLabel: el.getAttribute('aria-label')
-        });
-      });
-    }
-    
-    // Check common Azure DevOps form elements
-    const workItemElements = document.querySelectorAll(
-      '.work-item-form, ' +
-      '[class*="work-item"], ' +
-      '.ms-TextField, ' +
-      'input, ' +
-      'textarea, ' +
-      '.fabric-TextField, ' +
-      '.ms-TextField-field'
-    );
-    
-    console.log("🔍 Found", workItemElements.length, "work item form elements");
-    
-    if (workItemElements.length > 0) {
-      // Sample a few different elements to see font variations
-      const sampleElements = Array.from(workItemElements).slice(0, 5);
-      sampleElements.forEach((el, index) => {
-        const elementStyle = window.getComputedStyle(el);
-        console.log(`📝 Work item element ${index + 1}:`, {
-          fontFamily: elementStyle.fontFamily,
-          fontSize: elementStyle.fontSize,
-          fontWeight: elementStyle.fontWeight,
-          element: el.tagName,
-          className: el.className
-        });
-      });
-    }
-    
-    // Check for Microsoft-specific CSS classes that might indicate font usage
-    const microsoftElements = document.querySelectorAll(
-      '[class*="ms-"], ' +
-      '[class*="fabric-"], ' +
-      '[class*="office-"], ' +
-      '[class*="fluent-"]'
-    );
-    
-    if (microsoftElements.length > 0) {
-      console.log("� Found", microsoftElements.length, "Microsoft UI elements");
-      const sampleMs = Array.from(microsoftElements).slice(0, 3);
-      sampleMs.forEach((el, index) => {
-        const elementStyle = window.getComputedStyle(el);
-        console.log(`🏢 Microsoft UI element ${index + 1}:`, {
-          fontFamily: elementStyle.fontFamily,
-          fontSize: elementStyle.fontSize,
-          element: el.tagName,
-          className: el.className
-        });
-      });
-    }
-    
-    // Extract the primary font from Azure DevOps
-    let azureDevOpsFont = bodyStyle.fontFamily;
-    if (workItemElements.length > 0) {
-      const workItemStyle = window.getComputedStyle(workItemElements[0]);
-      azureDevOpsFont = workItemStyle.fontFamily;
-    }
-    
-    console.log("🎯 PRIMARY AZURE DEVOPS FONT:", azureDevOpsFont);
-    
-    // Parse the font family to get the first font
-    const primaryFont = azureDevOpsFont.split(',')[0].replace(/['"]/g, '').trim();
-    console.log("🎯 EXTRACTED PRIMARY FONT:", primaryFont);
-    
-    // Compare with PDF font
-    console.log("� FONT COMPARISON:");
-    console.log("  Azure DevOps uses:", primaryFont);
-    console.log("  PDF currently uses: Helvetica");
-    
-    console.log("  FONTS MATCH:", primaryFont.toLowerCase().includes('helvetica') ? "✅ YES" : "❌ NO");
-    
-    if (!primaryFont.toLowerCase().includes('helvetica')) {
-      console.log("💡 RECOMMENDATION: Consider changing PDF font to match Azure DevOps");
-    }
-    
     await SDK.ready();
-    console.log("✅ Azure DevOps SDK ready");
-    
     const workItemId = await getCurrentWorkItemId();
-    console.log("🏷️ Work Item ID:", workItemId);
-    
-    // First, let's get all available fields for this work item
-    console.log("🔍 Fetching all available work item fields...");
     
     let fields: { [key: string]: any } = {};
+    let projectName = "";
     
     try {
-      const workItemFormService = await SDK.getService<IWorkItemFormService>(WorkItemTrackingServiceIds.WorkItemFormService);
+      // Get project information and work item fields
+      projectName = await getCurrentProjectName();
       
-      // Get field definitions to see all possible fields (including empty ones)
-      const fieldDefinitions = await workItemFormService.getFields();
-      console.log("📚 All field definitions:");
-      console.log("📊 Total number of field definitions:", fieldDefinitions.length);
-      
-      // Separate system and custom fields
-      const systemFields: string[] = [];
-      const customFields: string[] = [];
-      
-      fieldDefinitions.forEach((field: WorkItemField) => {
-        console.log(`📝 Field: ${field.referenceName} | Name: ${field.name} | Type: ${field.type} | ReadOnly: ${field.readOnly}`);
-        
-        if (field.referenceName.startsWith('System.') || field.referenceName.startsWith('Microsoft.')) {
-          systemFields.push(field.referenceName);
-        } else {
-          customFields.push(field.referenceName);
-        }
-      });
-      
-      console.log("🏢 SYSTEM FIELDS:", systemFields);
-      console.log("📊 Total system fields:", systemFields.length);
-      
-      console.log("🔧 CUSTOM FIELDS:", customFields);
-      console.log("📊 Total custom fields:", customFields.length);
-      
-      // Get all field reference names to fetch their values
-      const allFieldNames = fieldDefinitions.map(field => field.referenceName);
-      console.log("🔄 Fetching values for all fields...");
-      
-      // Get all field values
-      const allFieldValues = await workItemFormService.getFieldValues(allFieldNames);
-      console.log("📋 All field values found:", Object.keys(allFieldValues));
-      console.log("📊 Total number of fields with values:", Object.keys(allFieldValues).length);
-      
-      // Log fields that have actual values
-      Object.keys(allFieldValues).forEach(fieldName => {
-        const value = allFieldValues[fieldName];
-        if (value !== null && value !== undefined && value !== "") {
-          console.log(`💾 ${fieldName}: ${typeof value === 'object' ? JSON.stringify(value) : value}`);
-        }
-      });
-      
-      // Now get the specific fields we need for the PDF
       fields = await getWorkItemFields([
         "System.Title",
         "System.State",
         "System.Description"
       ]);
-      console.log("📝 Fields retrieved for PDF:", Object.keys(fields));
       
     } catch (error) {
-      console.error("❌ Error fetching field information:", error);
-      
       // Fallback to original approach
       fields = await getWorkItemFields([
         "System.Title",
         "System.State",
         "System.Description"
       ]);
-      console.log("📝 Fields retrieved (fallback):", Object.keys(fields));
+      projectName = "unknown";
     }
-    console.log("📄 Creating PDF document");
-    const doc = new jsPDF({ unit: "mm", format: "a4" });
-    const margin = { l: 15, r: 15, t: 15, b: 18 };
+
+    // Fixed page layout: A4 size, Portrait, 20mm margins from all sides
+    const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+    const margin = { l: 20, r: 20, t: 20, b: 20 };
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();
     const contentWidth = pageWidth - margin.l - margin.r;
-    console.log("📏 PDF dimensions:", { pageWidth, pageHeight, contentWidth });
+
     // Header
-    console.log("📝 Adding PDF header");
     let cursorY = margin.t;
     doc.setFontSize(18);
     doc.text(`Work Item #${workItemId}`, margin.l, cursorY);
     cursorY += 8;
+
     doc.setFontSize(12);
     cursorY = drawTextBlock(doc, `Title: ${fields["System.Title"] || ""}`, margin.l, cursorY, contentWidth, pageHeight, margin.b);
     cursorY = drawTextBlock(doc, `State: ${fields["System.State"] || ""}`, margin.l, cursorY, contentWidth, pageHeight, margin.b);
     cursorY = drawTextBlock(doc, `Description:`, margin.l, cursorY, contentWidth, pageHeight, margin.b);
     cursorY += 2;
+
     // ---- Render the HTML description in-order (text + images) ----
-    console.log("🔍 Processing HTML description");
     const root = document.createElement("div");
     const descriptionHtml = fields["System.Description"] || "";
     root.innerHTML = descriptionHtml;
-    console.log("📝 Description HTML length:", descriptionHtml.length);
-    console.log("📝 Description HTML content:", descriptionHtml);
-    console.log("📝 Root element text content:", root.textContent);
-    
+
     const defaultStyle: TextStyle = {
       fontWeight: "normal",
       fontStyle: "normal",
@@ -243,7 +87,7 @@ export const PrintPdfPanel: React.FC = () => {
       fontSize: 12,
       textDecoration: "none"
     };
-    console.log("🎨 Default PDF font style:", defaultStyle);
+
     cursorY = await renderFlow(doc, root, {
       x: margin.l,
       y: cursorY,
@@ -254,10 +98,13 @@ export const PrintPdfPanel: React.FC = () => {
       style: defaultStyle
     });
     
-    console.log("💾 Saving PDF as:", `WorkItem_${workItemId}.pdf`);
-    doc.save(`WorkItem_${workItemId}.pdf`);
-    console.log("✅ PDF Print Completed Successfully");
+    // Generate filename: projectname_workitemID_workItemName.pdf
+    const workItemTitle = fields["System.Title"] || "untitled";
+    const filename = generatePdfFilename(projectName, workItemId, workItemTitle);
+    
+    doc.save(filename);
   };
+
   return (
     <div style={{ padding: 10 }}>
       <button
@@ -276,7 +123,9 @@ export const PrintPdfPanel: React.FC = () => {
     </div>
   );
 };
+
 /* ------------------------ helpers ------------------------ */
+
 function drawTextBlock(
   doc: jsPDF,
   text: string,
@@ -316,7 +165,7 @@ function drawTextBlock(
         // page break if needed
         if (y + lineHeight > pageHeight - bottomMargin) {
           doc.addPage();
-          y = 15; // top margin for new page
+          y = 20; // top margin for new page (20mm)
         }
         doc.text(line, indentX, y);
         y += lineHeight;
@@ -329,6 +178,7 @@ function drawTextBlock(
   
   return y;
 }
+
 function drawStyledTextBlock(
   doc: jsPDF,
   text: string,
@@ -392,7 +242,7 @@ function drawStyledTextBlock(
         // page break if needed
         if (y + lineHeight > pageHeight - bottomMargin) {
           doc.addPage();
-          y = 15; // top margin for new page
+          y = 20; // top margin for new page (20mm)
         }
         doc.text(line, indentX, y);
         y += lineHeight;
@@ -405,6 +255,7 @@ function drawStyledTextBlock(
   
   return y;
 }
+
 function normalizeWhitespace(s: string) {
   return (s || "").replace(/\s+/g, " ").trim();
 }
@@ -416,6 +267,7 @@ function preserveWhitespace(s: string) {
   // Don't normalize whitespace - keep it as is for proper indentation
   return s;
 }
+
 async function renderFlow(
   doc: jsPDF,
   node: Node,
@@ -430,17 +282,11 @@ async function renderFlow(
     if (type === Node.TEXT_NODE) {
       const txt = preserveWhitespace(n.nodeValue || "");
       if (txt.trim()) {
-        console.log("🔍 Text node content:", JSON.stringify(txt));
-        console.log("🔍 Text node indent level:", indentLevel);
-        
         // Calculate indent based on level and spaces in the text
         const baseIndent = indentLevel * 8; // 8mm per indent level
         const leadingSpaces = txt.match(/^\s*/)?.[0] || "";
         const spaceIndent = leadingSpaces.length * 2; // 2mm per space character
         const totalIndent = baseIndent + spaceIndent;
-        
-        console.log("🔍 Leading spaces count:", leadingSpaces.length);
-        console.log("🔍 Total indent:", totalIndent);
         
         const indentedX = x + totalIndent;
         const adjustedWidth = width - totalIndent;
@@ -451,6 +297,7 @@ async function renderFlow(
       return;
     }
     if (type !== Node.ELEMENT_NODE) return;
+
     const el = n as HTMLElement;
     const tag = el.tagName.toLowerCase();
     
@@ -497,7 +344,7 @@ async function renderFlow(
         // page break if image doesn't fit
         if (y + targetH > pageHeight - bottomMargin) {
           doc.addPage();
-          y = 15;
+          y = 20; // top margin (20mm)
         }
         const imgType = base64.startsWith("data:image/jpeg") ? "JPEG" : "PNG";
         doc.addImage(base64, imgType as any, x + (elementIndent * 8), y, targetW, targetH);
@@ -664,8 +511,6 @@ async function renderListItemInline(
   return y;
 }
 
-
-
 function ensureSpace(
   doc: jsPDF,
   y: number,
@@ -675,16 +520,18 @@ function ensureSpace(
 ) {
   if (y + needed > pageHeight - bottomMargin) {
     doc.addPage();
-    return 15; // top margin
+    return 20; // top margin (20mm)
   }
   return y;
 }
+
 async function fetchAsDataURL(url: string): Promise<string> {
   const token = await SDK.getAccessToken();
   const resp = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
   const blob = await resp.blob();
   return await blobToDataURL(blob);
 }
+
 function blobToDataURL(blob: Blob): Promise<string> {
   return new Promise((resolve) => {
     const reader = new FileReader();
@@ -692,6 +539,7 @@ function blobToDataURL(blob: Blob): Promise<string> {
     reader.readAsDataURL(blob);
   });
 }
+
 function measureImage(dataUrl: string): Promise<ImageDims> {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -700,18 +548,22 @@ function measureImage(dataUrl: string): Promise<ImageDims> {
     img.src = dataUrl;
   });
 }
+
 function getElementStyle(element: HTMLElement): Partial<TextStyle> {
   const computedStyle = window.getComputedStyle(element);
   const style: Partial<TextStyle> = {};
+
   // Font weight
   const fontWeight = computedStyle.fontWeight;
   if (fontWeight === "bold" || parseInt(fontWeight) >= 600) {
     style.fontWeight = "bold";
   }
+
   // Font style
   if (computedStyle.fontStyle === "italic") {
     style.fontStyle = "italic";
   }
+
   // Text Color - improved detection
   const color = computedStyle.color;
   if (color) {
@@ -720,6 +572,7 @@ function getElementStyle(element: HTMLElement): Partial<TextStyle> {
       style.color = hexColor;
     }
   }
+
   // Background Color
   const backgroundColor = computedStyle.backgroundColor;
   if (backgroundColor && backgroundColor !== "rgba(0, 0, 0, 0)" && backgroundColor !== "transparent") {
@@ -728,17 +581,20 @@ function getElementStyle(element: HTMLElement): Partial<TextStyle> {
       style.backgroundColor = hexBgColor;
     }
   }
+
   // Font size
   const fontSize = computedStyle.fontSize;
   if (fontSize) {
     const sizeInPx = parseFloat(fontSize);
     style.fontSize = Math.round(sizeInPx * 0.75); // Convert px to pt approximately
   }
+
   // Text decoration
   const textDecoration = computedStyle.textDecoration;
   if (textDecoration && textDecoration !== "none") {
     style.textDecoration = textDecoration;
   }
+
   // Handle specific HTML tags
   const tagName = element.tagName.toLowerCase();
   if (tagName === "strong" || tagName === "b") {
@@ -747,6 +603,7 @@ function getElementStyle(element: HTMLElement): Partial<TextStyle> {
   if (tagName === "em" || tagName === "i") {
     style.fontStyle = "italic";
   }
+
   // Handle span elements with inline styles
   const inlineStyle = element.style;
   if (inlineStyle.color) {
@@ -761,8 +618,10 @@ function getElementStyle(element: HTMLElement): Partial<TextStyle> {
   if (inlineStyle.fontStyle === "italic") {
     style.fontStyle = "italic";
   }
+
   return style;
 }
+
 function mergeStyles(baseStyle: TextStyle, newStyle: Partial<TextStyle>): TextStyle {
   return {
     fontWeight: newStyle.fontWeight || baseStyle.fontWeight,
@@ -773,12 +632,10 @@ function mergeStyles(baseStyle: TextStyle, newStyle: Partial<TextStyle>): TextSt
     textDecoration: newStyle.textDecoration || baseStyle.textDecoration,
   };
 }
+
 function applyTextStyle(doc: jsPDF, style: TextStyle) {
-  console.log("🎨 Applying text style:", style);
-  
   // Set font size
   doc.setFontSize(style.fontSize);
-  console.log("📐 Set PDF font size to:", style.fontSize);
   
   // Set font style (normal, bold, italic, bolditalic)
   let fontStyle = "normal";
@@ -793,27 +650,18 @@ function applyTextStyle(doc: jsPDF, style: TextStyle) {
   // Available fonts in jsPDF: helvetica, times, courier
   const pdfFont = "helvetica";
   doc.setFont(pdfFont, fontStyle);
-  console.log("🔤 Set PDF font to:", pdfFont, fontStyle);
-  
-  // Font comparison info
-  console.log("📊 FONT USAGE SUMMARY:");
-  console.log("  📄 PDF Font Family:", pdfFont);
-  console.log("  📄 PDF Font Style:", fontStyle);
-  console.log("  📄 PDF Font Size:", style.fontSize + "pt");
-  console.log("  🌐 Azure DevOps likely uses different font family than PDF");
   
   // Set text color
   const color = hexToRgb(style.color);
   if (color) {
     doc.setTextColor(color.r, color.g, color.b);
-    console.log("🎨 Set PDF text color to:", color);
   } else {
     doc.setTextColor(0, 0, 0); // default black
-    console.log("🎨 Set PDF text color to: black (default)");
   }
   // Note: Background color will be handled separately in drawTextBlock function
   // as jsPDF doesn't have direct text background support
 }
+
 function rgbToHex(rgb: string): string {
   if (!rgb) return "#000000";
   
@@ -845,6 +693,7 @@ function rgbToHex(rgb: string): string {
       return hex.length === 1 ? "0" + hex : hex;
     }).join("");
   }
+
   // Handle named colors (basic ones)
   const namedColors: { [key: string]: string } = {
     "red": "#ff0000",
@@ -865,9 +714,11 @@ function rgbToHex(rgb: string): string {
   if (namedColors[lowerRgb]) {
     return namedColors[lowerRgb];
   }
+
   // Default to black if can't parse
   return "#000000";
 }
+
 function hexToRgb(hex: string): { r: number; g: number; b: number } | null {
   const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
   return result ? {
