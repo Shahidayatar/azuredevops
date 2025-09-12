@@ -2,7 +2,7 @@
 import React from "react";
 import { jsPDF } from "jspdf";
 import * as SDK from "azure-devops-extension-sdk";
-import { getWorkItemFields, getCurrentWorkItemId, getCurrentProjectName } from "../../common/api";
+import { getWorkItemFields, getCurrentWorkItemId, getCurrentProjectName, getOrganizationName } from "../../common/api";
 import { generatePdfFilename } from "../../common/utils";
 import { IWorkItemFormService, WorkItemTrackingServiceIds, WorkItemField } from "azure-devops-extension-api/WorkItemTracking";
 
@@ -34,10 +34,12 @@ export const PrintPdfPanel: React.FC = () => {
     
     let fields: { [key: string]: any } = {};
     let projectName = "";
+    let organizationName = "";
     
     try {
-      // Get project information and work item fields
+      // Get project information, organization name, and work item fields
       projectName = await getCurrentProjectName();
+      organizationName = await getOrganizationName();
       
       fields = await getWorkItemFields([
         "System.Title",
@@ -53,6 +55,7 @@ export const PrintPdfPanel: React.FC = () => {
         "System.Description"
       ]);
       projectName = "unknown";
+      organizationName = "unknown";
     }
 
     // Fixed page layout: A4 size, Portrait, 20mm margins from all sides
@@ -62,10 +65,37 @@ export const PrintPdfPanel: React.FC = () => {
     const pageHeight = doc.internal.pageSize.getHeight();
     const contentWidth = pageWidth - margin.l - margin.r;
 
-    // Header
+    // Header with clickable Work Item ID
     let cursorY = margin.t;
     doc.setFontSize(18);
-    doc.text(`Work Item #${workItemId}`, margin.l, cursorY);
+    
+    // Create the Work Item ID text
+    const workItemText = `Work Item #${workItemId}`;
+    
+    // Get text dimensions for link area
+    const textWidth = doc.getTextWidth(workItemText);
+    const textHeight = 6; // approximate text height in mm
+    
+    // Construct the Azure DevOps work item URL
+    // Format: https://dev.azure.com/{organization}/{project}/_workitems/edit/{id}/
+    const encodedProjectName = encodeURIComponent(projectName);
+    const workItemUrl = `https://dev.azure.com/${organizationName}/${encodedProjectName}/_workitems/edit/${workItemId}/`;
+    
+    // Debug: Log the constructed URL
+    console.log('Constructed Work Item URL:', workItemUrl);
+    console.log('Organization:', organizationName);
+    console.log('Project:', projectName);
+    console.log('Work Item ID:', workItemId);
+    
+    // Add the text with a link
+    doc.textWithLink(workItemText, margin.l, cursorY, { url: workItemUrl });
+    
+    // Add visual indication that it's a link (underline)
+    doc.setDrawColor(0, 0, 255); // Blue color for the underline
+    doc.setLineWidth(0.2);
+    doc.line(margin.l, cursorY + 1, margin.l + textWidth, cursorY + 1);
+    doc.setDrawColor(0, 0, 0); // Reset to black
+    
     cursorY += 8;
 
     doc.setFontSize(12);
@@ -244,7 +274,15 @@ function drawStyledTextBlock(
           doc.addPage();
           y = 20; // top margin for new page (20mm)
         }
+        
+        // Draw the text
         doc.text(line, indentX, y);
+        
+        // Add text decorations (underline and strikethrough)
+        if (style.textDecoration && style.textDecoration !== "none") {
+          drawTextDecorations(doc, line, indentX, y, style);
+        }
+        
         y += lineHeight;
       }
     } else if (leadingSpaces) {
@@ -254,6 +292,51 @@ function drawStyledTextBlock(
   }
   
   return y;
+}
+
+function drawTextDecorations(doc: jsPDF, text: string, x: number, y: number, style: TextStyle) {
+  if (!style.textDecoration || style.textDecoration === "none") return;
+  
+  const textWidth = doc.getTextWidth(text);
+  const fontSize = style.fontSize;
+  const lineThickness = Math.max(0.1, fontSize * 0.05); // Line thickness based on font size
+  
+  // Save current draw color
+  const currentDrawColor = doc.getDrawColor();
+  
+  // Set draw color to match text color
+  const textColor = hexToRgb(style.color);
+  if (textColor) {
+    doc.setDrawColor(textColor.r, textColor.g, textColor.b);
+  }
+  
+  // Set line width for decoration
+  doc.setLineWidth(lineThickness);
+  
+  // Handle different text decorations
+  if (style.textDecoration.includes("underline")) {
+    // Draw underline slightly below the text baseline
+    const underlineY = y + (fontSize * 0.1); // Adjust position relative to text baseline
+    doc.line(x, underlineY, x + textWidth, underlineY);
+  }
+  
+  if (style.textDecoration.includes("line-through") || style.textDecoration.includes("strikethrough")) {
+    // Draw strikethrough through the middle of the text
+    const strikethroughY = y - (fontSize * 0.15); // Adjust position to middle of text
+    doc.line(x, strikethroughY, x + textWidth, strikethroughY);
+  }
+  
+  if (style.textDecoration.includes("overline")) {
+    // Draw overline above the text
+    const overlineY = y - (fontSize * 0.4); // Adjust position above text
+    doc.line(x, overlineY, x + textWidth, overlineY);
+  }
+  
+  // Restore original draw color
+  doc.setDrawColor(currentDrawColor);
+  
+  // Reset line width to default
+  doc.setLineWidth(0.2);
 }
 
 function normalizeWhitespace(s: string) {
@@ -589,19 +672,25 @@ function getElementStyle(element: HTMLElement): Partial<TextStyle> {
     style.fontSize = Math.round(sizeInPx * 0.75); // Convert px to pt approximately
   }
 
-  // Text decoration
+  // Text decoration - improved detection
   const textDecoration = computedStyle.textDecoration;
   if (textDecoration && textDecoration !== "none") {
     style.textDecoration = textDecoration;
   }
 
-  // Handle specific HTML tags
+  // Handle specific HTML tags for text decorations
   const tagName = element.tagName.toLowerCase();
   if (tagName === "strong" || tagName === "b") {
     style.fontWeight = "bold";
   }
   if (tagName === "em" || tagName === "i") {
     style.fontStyle = "italic";
+  }
+  if (tagName === "u") {
+    style.textDecoration = "underline";
+  }
+  if (tagName === "s" || tagName === "strike" || tagName === "del") {
+    style.textDecoration = "line-through";
   }
 
   // Handle span elements with inline styles
@@ -617,6 +706,18 @@ function getElementStyle(element: HTMLElement): Partial<TextStyle> {
   }
   if (inlineStyle.fontStyle === "italic") {
     style.fontStyle = "italic";
+  }
+  if (inlineStyle.textDecoration && inlineStyle.textDecoration !== "none") {
+    style.textDecoration = inlineStyle.textDecoration;
+  }
+
+  // Check for CSS classes commonly used for text decorations
+  const classList = element.classList;
+  if (classList.contains("underline") || classList.contains("text-underline")) {
+    style.textDecoration = "underline";
+  }
+  if (classList.contains("strikethrough") || classList.contains("line-through") || classList.contains("text-strikethrough")) {
+    style.textDecoration = "line-through";
   }
 
   return style;
