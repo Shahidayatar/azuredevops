@@ -31,3 +31,35 @@ export const getCurrentProjectName = async (): Promise<string> => {
   const project = await projectPageService.getProject();
   return project?.name || "unknown";
 };
+
+/**
+ * Fetches the Azure DevOps organization name.
+ */
+export const getOrganizationName = async (): Promise<string> => {
+  await SDK.init();
+  
+  // Get organization name from the current URL
+  const currentUrl = window.location.href;
+  
+  // Extract organization from Azure DevOps URL patterns
+  // Pattern: https://dev.azure.com/{org}/{project}/...
+  const azureDevOpsMatch = currentUrl.match(/https:\/\/dev\.azure\.com\/([^\/]+)/);
+  if (azureDevOpsMatch) {
+    return azureDevOpsMatch[1];
+  }
+  
+  // Pattern: https://{org}.visualstudio.com/...
+  const visualStudioMatch = currentUrl.match(/https:\/\/([^\.]+)\.visualstudio\.com/);
+  if (visualStudioMatch) {
+    return visualStudioMatch[1];
+  }
+  
+  // Fallback: try to extract from host context
+  const host = SDK.getHost();
+  if ('name' in host) {
+    return (host as any).name;
+  }
+  
+  // Final fallback
+  return 'unknown';
+};
