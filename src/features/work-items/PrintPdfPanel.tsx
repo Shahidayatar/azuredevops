@@ -74,10 +74,13 @@ export const PrintPdfPanel: React.FC = () => {
     cursorY = drawTextBlock(doc, `Description:`, margin.l, cursorY, contentWidth, pageHeight, margin.b);
     cursorY += 2;
 
-    // ---- Render the HTML description in-order (text + images) ----
+    // ---- Convert markdown to HTML and render the description in-order (text + images) ----
     const root = document.createElement("div");
     const descriptionHtml = fields["System.Description"] || "";
-    root.innerHTML = descriptionHtml;
+    
+    // Convert markdown image syntax to HTML img tags
+    const htmlWithImages = convertMarkdownImagesToHtml(descriptionHtml);
+    root.innerHTML = htmlWithImages;
 
     const defaultStyle: TextStyle = {
       fontWeight: "normal",
@@ -386,27 +389,93 @@ async function renderFlow(
     // Images (draw at current flow position)
     if (tag === "img") {
       const src = el.getAttribute("src");
-      if (!src) return;
+      const alt = el.getAttribute("alt") || "";
+      
+      if (!src) {
+        // No src attribute, show alt text if available
+        if (alt) {
+          const indentedX = x + (elementIndent * 8);
+          const adjustedWidth = width - (elementIndent * 8);
+          y = drawStyledTextBlock(doc, alt, indentedX, y, adjustedWidth, pageHeight, bottomMargin, newStyle, lineHeight);
+        }
+        return;
+      }
+      
       try {
+        // Try to fetch and display the image
         const base64 = await fetchAsDataURL(src);
         const dims = await measureImage(base64);
         const ratio = dims.width / dims.height;
         // target width fits content; keep aspect
         let targetW = Math.min(width, dims.width * 0.264583); // px->mm approx
         let targetH = targetW / ratio;
+        
+        // Ensure minimum reasonable size for images
+        if (targetW < 10) targetW = 10;
+        if (targetH < 10) targetH = 10;
+        
         // page break if image doesn't fit
         if (y + targetH > pageHeight - bottomMargin) {
           doc.addPage();
           y = 20; // top margin (20mm)
         }
+        
         const imgType = base64.startsWith("data:image/jpeg") ? "JPEG" : "PNG";
-        doc.addImage(base64, imgType as any, x + (elementIndent * 8), y, targetW, targetH);
+        const imgX = x + (elementIndent * 8);
+        
+        // Render the image
+        doc.addImage(base64, imgType as any, imgX, y, targetW, targetH);
+        
+        // Check if image is wrapped in a link (parent is <a> tag)
+        const parentEl = el.parentElement;
+        if (parentEl && parentEl.tagName.toLowerCase() === "a") {
+          const href = parentEl.getAttribute("href");
+          if (href) {
+            // Add a clickable link area over the entire image
+            const finalUrl = resolveUrl(href);
+            doc.link(imgX, y, targetW, targetH, { url: finalUrl });
+            
+            // Optional: Add a small visual indicator that this image is clickable
+            // You can uncomment the lines below if you want a border around clickable images
+            // doc.setDrawColor(0, 102, 204); // Blue color for link border
+            // doc.setLineWidth(0.5);
+            // doc.rect(imgX, y, targetW, targetH);
+            // doc.setDrawColor(0, 0, 0); // Reset to black
+            // doc.setLineWidth(0.2); // Reset line width
+          }
+        }
+        
         y += targetH + 2; // small gap after image
       } catch (e) {
-        // If fetch fails, skip image but keep flow
+        // If fetch fails, show alt text or a placeholder with link if applicable
         const indentedX = x + (elementIndent * 8);
         const adjustedWidth = width - (elementIndent * 8);
-        y = drawStyledTextBlock(doc, "[image unavailable]", indentedX, y, adjustedWidth, pageHeight, bottomMargin, newStyle, lineHeight);
+        
+        // Check if image is wrapped in a link
+        const parentEl = el.parentElement;
+        const displayText = alt || "[Image not available]";
+        
+        if (parentEl && parentEl.tagName.toLowerCase() === "a") {
+          const href = parentEl.getAttribute("href");
+          if (href) {
+            const finalUrl = resolveUrl(href);
+            const linkText = alt ? `${alt} (${finalUrl})` : `[Image not available] - Link: ${finalUrl}`;
+            
+            // Draw the text with underline to indicate it's a link
+            const linkStyle = { ...newStyle, color: "#0066cc", textDecoration: "underline" };
+            const startY = y;
+            y = drawStyledTextBlock(doc, linkText, indentedX, y, adjustedWidth, pageHeight, bottomMargin, linkStyle, lineHeight);
+            
+            // Add clickable link area
+            const textHeight = y - startY;
+            const textWidth = Math.min(doc.getTextWidth(linkText), adjustedWidth);
+            doc.link(indentedX, startY - lineHeight + 2, textWidth, textHeight, { url: finalUrl });
+          } else {
+            y = drawStyledTextBlock(doc, displayText, indentedX, y, adjustedWidth, pageHeight, bottomMargin, newStyle, lineHeight);
+          }
+        } else {
+          y = drawStyledTextBlock(doc, displayText, indentedX, y, adjustedWidth, pageHeight, bottomMargin, newStyle, lineHeight);
+        }
       }
       return;
     }
@@ -469,6 +538,40 @@ async function renderFlow(
     }
     // Inline containers (span, a, b, i, strong, em, code)
     // Apply styling and continue with children
+    if (["span", "b", "i", "strong", "em", "code"].includes(tag)) {
+      for (const c of Array.from(el.childNodes)) await visit(c, newStyle, elementIndent);
+      return;
+    }
+    
+    // Special handling for links
+    if (tag === "a") {
+      const href = el.getAttribute("href");
+      const linkText = el.textContent || "";
+      
+      if (href && linkText.trim()) {
+        const finalUrl = resolveUrl(href);
+        const indentedX = x + (elementIndent * 8);
+        const adjustedWidth = width - (elementIndent * 8);
+        
+        // Style links with blue color and underline
+        const linkStyle = { ...newStyle, color: "#0066cc", textDecoration: "underline" };
+        const startY = y;
+        
+        // Render the link text with special styling
+        y = drawStyledTextBlock(doc, linkText, indentedX, y, adjustedWidth, pageHeight, bottomMargin, linkStyle, lineHeight);
+        
+        // Add clickable link area
+        const textHeight = y - startY;
+        const textWidth = Math.min(doc.getTextWidth(linkText), adjustedWidth);
+        doc.link(indentedX, startY - lineHeight + 2, textWidth, textHeight, { url: finalUrl });
+      } else {
+        // Link without href or text, process children normally
+        for (const c of Array.from(el.childNodes)) await visit(c, newStyle, elementIndent);
+      }
+      return;
+    }
+    
+    // Other inline elements
     for (const c of Array.from(el.childNodes)) await visit(c, newStyle, elementIndent);
   }
   await visit(node, ctx.style, 0);
@@ -527,9 +630,47 @@ async function renderListItemInline(
     }
     
     // For inline elements, process children with the merged style
-    if (["span", "a", "b", "i", "strong", "em", "code"].includes(tag)) {
+    if (["span", "b", "i", "strong", "em", "code"].includes(tag)) {
       for (const c of Array.from(el.childNodes)) {
         await visitListItem(c, newStyle);
+      }
+      return;
+    }
+    
+    // Special handling for links in list items
+    if (tag === "a") {
+      const href = el.getAttribute("href");
+      const linkText = el.textContent || "";
+      
+      if (href && linkText.trim()) {
+        const finalUrl = resolveUrl(href);
+        let textToRender = linkText;
+        
+        if (!bulletRendered) {
+          textToRender = bullet + linkText;
+          bulletRendered = true;
+        }
+        
+        // Style links with blue color and underline
+        const linkStyle = { ...newStyle, color: "#0066cc", textDecoration: "underline" };
+        const startY = y;
+        
+        y = drawStyledTextBlock(doc, textToRender, currentX, y, width - (currentX - x), pageHeight, bottomMargin, linkStyle, lineHeight);
+        
+        // Add clickable link area
+        const textHeight = y - startY;
+        const textWidth = Math.min(doc.getTextWidth(textToRender), width - (currentX - x));
+        doc.link(currentX, startY - lineHeight + 2, textWidth, textHeight, { url: finalUrl });
+        
+        // After rendering the first text with bullet, adjust x for subsequent content
+        if (textToRender.startsWith(bullet)) {
+          currentX = x + 6; // Indent subsequent content
+        }
+      } else {
+        // Link without href or text, process children normally
+        for (const c of Array.from(el.childNodes)) {
+          await visitListItem(c, newStyle);
+        }
       }
       return;
     }
@@ -579,10 +720,59 @@ function ensureSpace(
 }
 
 async function fetchAsDataURL(url: string): Promise<string> {
-  const token = await SDK.getAccessToken();
-  const resp = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
-  const blob = await resp.blob();
-  return await blobToDataURL(blob);
+  try {
+    // Handle different types of URLs
+    let fetchUrl = url;
+    
+    // If it's a relative URL, make it absolute
+    if (url.startsWith('/')) {
+      fetchUrl = window.location.origin + url;
+    } else if (!url.startsWith('http://') && !url.startsWith('https://') && !url.startsWith('data:')) {
+      // Relative URL without leading slash
+      const basePath = window.location.origin + window.location.pathname;
+      fetchUrl = basePath.substring(0, basePath.lastIndexOf('/')) + '/' + url;
+    }
+    
+    // If it's already a data URL, return it directly
+    if (url.startsWith('data:')) {
+      return url;
+    }
+    
+    // For Azure DevOps URLs, try with authentication first
+    let response;
+    try {
+      const token = await SDK.getAccessToken();
+      response = await fetch(fetchUrl, { 
+        headers: { 
+          Authorization: `Bearer ${token}`,
+          'Accept': 'image/*,*/*'
+        } 
+      });
+    } catch (authError) {
+      // If auth fails, try without authentication (for external images)
+      response = await fetch(fetchUrl, {
+        headers: {
+          'Accept': 'image/*,*/*'
+        }
+      });
+    }
+    
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    }
+    
+    const blob = await response.blob();
+    
+    // Verify it's actually an image
+    if (!blob.type.startsWith('image/')) {
+      throw new Error(`Invalid content type: ${blob.type}`);
+    }
+    
+    return await blobToDataURL(blob);
+  } catch (error) {
+    console.warn('Failed to fetch image:', url, error);
+    throw error;
+  }
 }
 
 function blobToDataURL(blob: Blob): Promise<string> {
@@ -797,4 +987,73 @@ function hexToRgb(hex: string): { r: number; g: number; b: number } | null {
     g: parseInt(result[2], 16),
     b: parseInt(result[3], 16)
   } : { r: 0, g: 0, b: 0 };
+}
+
+function resolveUrl(href: string): string {
+  // If already absolute URL, return as is
+  if (href.startsWith('http://') || href.startsWith('https://')) {
+    return href;
+  }
+  
+  // If it's a relative URL starting with /, prepend the Azure DevOps base URL
+  if (href.startsWith('/')) {
+    const currentUrl = window.location.origin;
+    return currentUrl + href;
+  }
+  
+  // If it's a relative URL, construct based on current page
+  if (!href.startsWith('#') && !href.startsWith('mailto:')) {
+    const currentUrl = window.location.origin + window.location.pathname;
+    const basePath = currentUrl.substring(0, currentUrl.lastIndexOf('/'));
+    return basePath + '/' + href;
+  }
+  
+  // For other cases (anchors, mailto, etc.), return as is
+  return href;
+}
+
+/**
+ * Converts markdown image syntax to HTML img tags
+ * Handles: ![alt text](image_url) -> <img src="image_url" alt="alt text" />
+ * Also handles common Azure DevOps image patterns
+ */
+function convertMarkdownImagesToHtml(text: string): string {
+  if (!text) return text;
+  
+  let convertedText = text;
+  
+  // Regex to match markdown image syntax: ![alt text](image_url)
+  // This handles optional alt text and captures the URL
+  const markdownImageRegex = /!\[([^\]]*)\]\(([^)]+)\)/g;
+  
+  convertedText = convertedText.replace(markdownImageRegex, (match, altText, imageUrl) => {
+    // Clean up the alt text and URL
+    const cleanAltText = (altText || '').trim();
+    const cleanImageUrl = imageUrl.trim();
+    
+    // Convert to HTML img tag
+    const altAttribute = cleanAltText ? ` alt="${cleanAltText.replace(/"/g, '&quot;')}"` : '';
+    return `<img src="${cleanImageUrl}"${altAttribute} />`;
+  });
+  
+  // Also handle some Azure DevOps specific patterns that might not be in standard markdown
+  // Pattern: [Image](url) (without the ! prefix)
+  const linkImageRegex = /\[Image\]\(([^)]+)\)/g;
+  convertedText = convertedText.replace(linkImageRegex, (match, imageUrl) => {
+    const cleanImageUrl = imageUrl.trim();
+    return `<img src="${cleanImageUrl}" alt="Image" />`;
+  });
+  
+  // Pattern: [ImgGIF.gif](url), [ImgJPG.jpg](url), etc.
+  const fileExtensionImageRegex = /\[(Img[A-Z]+\.[a-z]+)\]\(([^)]+)\)/g;
+  convertedText = convertedText.replace(fileExtensionImageRegex, (match, fileName, imageUrl) => {
+    const cleanImageUrl = imageUrl.trim();
+    const cleanFileName = fileName.trim();
+    return `<img src="${cleanImageUrl}" alt="${cleanFileName}" />`;
+  });
+  
+  // Convert line breaks to <br> tags for better formatting
+  convertedText = convertedText.replace(/\n/g, '<br>');
+  
+  return convertedText;
 }
