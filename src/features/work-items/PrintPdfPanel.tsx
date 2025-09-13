@@ -2,7 +2,7 @@
 import React from "react";
 import { jsPDF } from "jspdf";
 import * as SDK from "azure-devops-extension-sdk";
-import { getWorkItemFields, getCurrentWorkItemId, getCurrentProjectName } from "../../common/api";
+import { getWorkItemFields, getCurrentWorkItemId, getCurrentProjectName, getOrganizationName } from "../../common/api";
 import { generatePdfFilename } from "../../common/utils";
 import { IWorkItemFormService, WorkItemTrackingServiceIds, WorkItemField } from "azure-devops-extension-api/WorkItemTracking";
 
@@ -34,10 +34,12 @@ export const PrintPdfPanel: React.FC = () => {
     
     let fields: { [key: string]: any } = {};
     let projectName = "";
+    let organizationName = "";
     
     try {
-      // Get project information and work item fields
+      // Get project information, organization name, and work item fields
       projectName = await getCurrentProjectName();
+      organizationName = await getOrganizationName();
       
       fields = await getWorkItemFields([
         "System.Title",
@@ -53,6 +55,7 @@ export const PrintPdfPanel: React.FC = () => {
         "System.Description"
       ]);
       projectName = "unknown";
+      organizationName = "unknown";
     }
 
     // Fixed page layout: A4 size, Portrait, 20mm margins from all sides
@@ -62,10 +65,37 @@ export const PrintPdfPanel: React.FC = () => {
     const pageHeight = doc.internal.pageSize.getHeight();
     const contentWidth = pageWidth - margin.l - margin.r;
 
-    // Header
+    // Header with clickable Work Item ID
     let cursorY = margin.t;
     doc.setFontSize(18);
-    doc.text(`Work Item #${workItemId}`, margin.l, cursorY);
+    
+    // Create the Work Item ID text
+    const workItemText = `Work Item #${workItemId}`;
+    
+    // Get text dimensions for link area
+    const textWidth = doc.getTextWidth(workItemText);
+    const textHeight = 6; // approximate text height in mm
+    
+    // Construct the Azure DevOps work item URL
+    // Format: https://dev.azure.com/{organization}/{project}/_workitems/edit/{id}/
+    const encodedProjectName = encodeURIComponent(projectName);
+    const workItemUrl = `https://dev.azure.com/${organizationName}/${encodedProjectName}/_workitems/edit/${workItemId}/`;
+    
+    // Debug: Log the constructed URL
+    console.log('Constructed Work Item URL:', workItemUrl);
+    console.log('Organization:', organizationName);
+    console.log('Project:', projectName);
+    console.log('Work Item ID:', workItemId);
+    
+    // Add the text with a link
+    doc.textWithLink(workItemText, margin.l, cursorY, { url: workItemUrl });
+    
+    // Add visual indication that it's a link (underline)
+    doc.setDrawColor(0, 0, 255); // Blue color for the underline
+    doc.setLineWidth(0.2);
+    doc.line(margin.l, cursorY + 1, margin.l + textWidth, cursorY + 1);
+    doc.setDrawColor(0, 0, 0); // Reset to black
+    
     cursorY += 8;
 
     doc.setFontSize(12);
