@@ -379,6 +379,11 @@ async function renderFlow(
         
         // Use styled text block with current style and indentation
         y = drawStyledTextBlock(doc, txt.trim(), indentedX, y, Math.max(adjustedWidth, width * 0.3), pageHeight, bottomMargin, currentStyle, lineHeight);
+      } else if (txt.includes('\n')) {
+        // Handle whitespace-only text nodes that contain newlines (creates spacing between elements like images)
+        // But use minimal spacing to avoid double-spacing with image spacing
+        const newlineCount = (txt.match(/\n/g) || []).length;
+        y += Math.min(newlineCount * 2, 4); // Maximum 4mm spacing from newlines
       }
       return;
     }
@@ -436,13 +441,30 @@ async function renderFlow(
         const base64 = await fetchAsDataURL(src);
         const dims = await measureImage(base64);
         const ratio = dims.width / dims.height;
-        // target width fits content; keep aspect
-        let targetW = Math.min(width, dims.width * 0.264583); // px->mm approx
+        
+        // Calculate available width after indentation
+        const imageIndent = elementIndent * 8;
+        const imgX = x + imageIndent;
+        const availableWidth = width - imageIndent;
+        
+        // target width fits available content area; keep aspect
+        let targetW = Math.min(availableWidth, dims.width * 0.264583); // px->mm approx
         let targetH = targetW / ratio;
         
-        // Ensure minimum reasonable size for images
-        if (targetW < 10) targetW = 10;
-        if (targetH < 10) targetH = 10;
+        // Ensure minimum reasonable size for images, but not larger than available width
+        if (targetW < 10) {
+          targetW = Math.min(10, availableWidth);
+          targetH = targetW / ratio;
+        }
+        if (targetH < 10) {
+          targetH = 10;
+          targetW = targetH * ratio;
+          // Re-check width constraint
+          if (targetW > availableWidth) {
+            targetW = availableWidth;
+            targetH = targetW / ratio;
+          }
+        }
         
         // page break if image doesn't fit
         if (y + targetH > pageHeight - bottomMargin) {
@@ -451,7 +473,6 @@ async function renderFlow(
         }
         
         const imgType = base64.startsWith("data:image/jpeg") ? "JPEG" : "PNG";
-        const imgX = x + (elementIndent * 8);
         
         // Render the image
         doc.addImage(base64, imgType as any, imgX, y, targetW, targetH);
@@ -475,7 +496,7 @@ async function renderFlow(
           }
         }
         
-        y += targetH + 2; // small gap after image
+        y += targetH + 2; // Move Y cursor to bottom of image with minimal spacing (2mm)
       } catch (e) {
         // If fetch fails, show alt text or a placeholder with link if applicable
         const indentedX = x + (elementIndent * 8);
@@ -506,6 +527,7 @@ async function renderFlow(
         } else {
           y = drawStyledTextBlock(doc, displayText, indentedX, y, adjustedWidth, pageHeight, bottomMargin, newStyle, lineHeight);
         }
+        y += 2; // Add minimal consistent spacing after image placeholder (2mm)
       }
       return;
     }
@@ -544,11 +566,11 @@ async function renderFlow(
     
     // Paragraph-like blocks: p, div, blockquote
     if (["p", "div", "blockquote"].includes(tag)) {
-      y += 0.5;
+      y += 1; // Minimal spacing before paragraph
       // Increase indent for blockquotes
       const blockIndent = tag === "blockquote" ? elementIndent + 1 : elementIndent;
       for (const c of Array.from(el.childNodes)) await visit(c, newStyle, blockIndent);
-      y += 2;
+      y += 1; // Minimal spacing after paragraph
       return;
     }
     // Lists
