@@ -1,0 +1,1394 @@
+import { jsPDF } from "jspdf";
+import { 
+  ComprehensiveWorkItemData, 
+  PdfGenerationOptions, 
+  PdfTemplateConfig, 
+  PdfFieldConfig,
+  PdfTemplateType
+} from './types';
+import { generatePdfFilename } from '../../common/utils';
+
+// Keep all the existing helper types and functions from the original file
+type ImageDims = { width: number; height: number };
+
+interface TextStyle {
+  fontWeight: string;
+  fontStyle: string;
+  color: string;
+  backgroundColor: string;
+  fontSize: number;
+  textDecoration: string;
+}
+
+interface RenderContext {
+  x: number;
+  y: number;
+  width: number;
+  pageHeight: number;
+  bottomMargin: number;
+  lineHeight: number;
+  style: TextStyle;
+}
+
+/**
+ * PDF Generation Service
+ * Handles template-based PDF generation for work items
+ */
+export class PdfGenerationService {
+
+  /**
+   * Generate PDF based on template configuration and work item data
+   */
+  static async generatePdf(options: PdfGenerationOptions): Promise<void> {
+    const { template, workItemData, filename } = options;
+    
+    // Create PDF document with default settings
+    const doc = new jsPDF({ 
+      unit: "mm", 
+      format: "a4", 
+      orientation: options.pageSettings?.orientation || "portrait" 
+    });
+    
+    const margin = options.pageSettings?.margins || { top: 20, right: 20, bottom: 20, left: 20 };
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const contentWidth = pageWidth - margin.left - margin.right;
+
+    let cursorY = margin.top;
+    
+    // Render header section
+    cursorY = await this.renderHeader(doc, workItemData, template, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+    
+    // Render fields by section
+    const fieldsBySection = this.groupFieldsBySection(template.fields);
+    
+    // Render metadata section
+    if (fieldsBySection.has('metadata')) {
+      cursorY = await this.renderSection(doc, 'Metadata', fieldsBySection.get('metadata')!, workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+    }
+    
+    // Render content section
+    if (fieldsBySection.has('content')) {
+      cursorY = await this.renderSection(doc, 'Content', fieldsBySection.get('content')!, workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+    }
+    
+    // Render relations section (links) if enabled
+    if (template.includeLinks && workItemData.links && Object.keys(workItemData.links).length > 0) {
+      cursorY = await this.renderRelationsSection(doc, workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+    }
+    
+    // Render comments section if enabled
+    if (template.includeComments && workItemData.comments && workItemData.comments.length > 0) {
+      cursorY = await this.renderCommentsSection(doc, workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+    }
+    
+    // Render attachments section if enabled
+    if (template.includeAttachments && workItemData.attachments && workItemData.attachments.length > 0) {
+      cursorY = await this.renderAttachmentsSection(doc, workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+    }
+    
+    // Render custom fields if present
+    if (workItemData.customFields && Object.keys(workItemData.customFields).length > 0) {
+      cursorY = await this.renderCustomFieldsSection(doc, workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+    }
+    
+    // Generate and save the PDF
+    const pdfFilename = filename || generatePdfFilename(workItemData.projectName, workItemData.id, workItemData.title);
+    doc.save(pdfFilename);
+  }
+
+  /**
+   * Render the header section with work item ID and title
+   */
+  private static async renderHeader(
+    doc: jsPDF, 
+    workItemData: ComprehensiveWorkItemData, 
+    template: PdfTemplateConfig,
+    x: number, 
+    y: number, 
+    width: number, 
+    pageHeight: number, 
+    bottomMargin: number
+  ): Promise<number> {
+    
+    doc.setFontSize(18);
+    
+    // For Internal template, make work item ID clickable
+    if (template.type === PdfTemplateType.INTERNAL) {
+      const workItemText = `Work Item #${workItemData.id}`;
+      const textWidth = doc.getTextWidth(workItemText);
+      
+      // Construct the Azure DevOps work item URL
+      const encodedProjectName = encodeURIComponent(workItemData.projectName);
+      const workItemUrl = `https://dev.azure.com/${workItemData.organizationName}/${encodedProjectName}/_workitems/edit/${workItemData.id}/`;
+      
+      // Add the text with a link
+      doc.textWithLink(workItemText, x, y, { url: workItemUrl });
+      
+      // Add visual indication that it's a link (underline)
+      doc.setDrawColor(0, 0, 255);
+      doc.setLineWidth(0.2);
+      doc.line(x, y + 1, x + textWidth, y + 1);
+      doc.setDrawColor(0, 0, 0);
+    } else {
+      // For External template, just show text without link
+      doc.text(`Work Item #${workItemData.id}`, x, y);
+    }
+    
+    y += 8;
+
+    // Render header fields
+    doc.setFontSize(12);
+    const headerFields = template.fields.filter(field => field.section === 'header');
+    
+    for (const field of headerFields) {
+      if (field.fieldName !== 'System.Id') { // Skip ID since we already rendered it
+        const value = this.getFieldValue(workItemData, field);
+        if (value) {
+          y = this.drawTextBlock(doc, `${field.displayName}: ${value}`, x, y, width, pageHeight, bottomMargin);
+        }
+      }
+    }
+    
+    return y + 4; // Add some spacing after header
+  }
+
+  /**
+   * Render a section with its fields
+   */
+  private static async renderSection(
+    doc: jsPDF,
+    sectionTitle: string,
+    fields: PdfFieldConfig[],
+    workItemData: ComprehensiveWorkItemData,
+    x: number,
+    y: number,
+    width: number,
+    pageHeight: number,
+    bottomMargin: number
+  ): Promise<number> {
+    
+    // Check if section has any content
+    const hasContent = fields.some(field => this.getFieldValue(workItemData, field));
+    if (!hasContent) return y;
+    
+    // Section title
+    doc.setFontSize(14);
+    doc.setFont("helvetica", "bold");
+    y = this.drawTextBlock(doc, sectionTitle, x, y, width, pageHeight, bottomMargin);
+    y += 2;
+    
+    // Reset font for field content
+    doc.setFontSize(12);
+    doc.setFont("helvetica", "normal");
+    
+    // Render each field in the section
+    for (const field of fields) {
+      const value = this.getFieldValue(workItemData, field);
+      if (value) {
+        if (field.renderType === 'richText') {
+          // For rich text fields like Description, render with HTML processing
+          y = this.drawTextBlock(doc, `${field.displayName}:`, x, y, width, pageHeight, bottomMargin);
+          y += 2;
+          y = await this.renderRichText(doc, String(value), x, y, width, pageHeight, bottomMargin);
+        } else if (field.renderType === 'list') {
+          // For list fields like Tags
+          y = this.drawTextBlock(doc, `${field.displayName}: ${Array.isArray(value) ? value.join(', ') : value}`, x, y, width, pageHeight, bottomMargin);
+        } else if (field.renderType === 'date') {
+          // For date fields
+          const dateValue = value instanceof Date ? value.toLocaleDateString() : value;
+          y = this.drawTextBlock(doc, `${field.displayName}: ${dateValue}`, x, y, width, pageHeight, bottomMargin);
+        } else {
+          // For simple text fields
+          y = this.drawTextBlock(doc, `${field.displayName}: ${value}`, x, y, width, pageHeight, bottomMargin);
+        }
+        y += 1; // Add small spacing between fields
+      }
+    }
+    
+    return y + 3; // Add spacing after section
+  }
+
+  /**
+   * Render relations/links section
+   */
+  private static async renderRelationsSection(
+    doc: jsPDF,
+    workItemData: ComprehensiveWorkItemData,
+    x: number,
+    y: number,
+    width: number,
+    pageHeight: number,
+    bottomMargin: number
+  ): Promise<number> {
+    
+    doc.setFontSize(14);
+    doc.setFont("helvetica", "bold");
+    y = this.drawTextBlock(doc, "Related Work Items", x, y, width, pageHeight, bottomMargin);
+    y += 2;
+    
+    doc.setFontSize(12);
+    doc.setFont("helvetica", "normal");
+    
+    const links = workItemData.links!;
+    
+    if (links.parent && links.parent.length > 0) {
+      y = this.drawTextBlock(doc, "Parent Items:", x, y, width, pageHeight, bottomMargin);
+      for (const parent of links.parent) {
+        y = this.drawTextBlock(doc, `  • ${parent.title} (#${parent.id})`, x, y, width, pageHeight, bottomMargin);
+      }
+      y += 2;
+    }
+    
+    if (links.children && links.children.length > 0) {
+      y = this.drawTextBlock(doc, "Child Items:", x, y, width, pageHeight, bottomMargin);
+      for (const child of links.children) {
+        y = this.drawTextBlock(doc, `  • ${child.title} (#${child.id})`, x, y, width, pageHeight, bottomMargin);
+      }
+      y += 2;
+    }
+    
+    if (links.related && links.related.length > 0) {
+      y = this.drawTextBlock(doc, "Related Items:", x, y, width, pageHeight, bottomMargin);
+      for (const related of links.related) {
+        y = this.drawTextBlock(doc, `  • ${related.title} (#${related.id})`, x, y, width, pageHeight, bottomMargin);
+      }
+      y += 2;
+    }
+    
+    return y + 3;
+  }
+
+  /**
+   * Render comments section
+   */
+  private static async renderCommentsSection(
+    doc: jsPDF,
+    workItemData: ComprehensiveWorkItemData,
+    x: number,
+    y: number,
+    width: number,
+    pageHeight: number,
+    bottomMargin: number
+  ): Promise<number> {
+    
+    doc.setFontSize(14);
+    doc.setFont("helvetica", "bold");
+    y = this.drawTextBlock(doc, "Discussion/Comments", x, y, width, pageHeight, bottomMargin);
+    y += 2;
+    
+    doc.setFontSize(12);
+    doc.setFont("helvetica", "normal");
+    
+    const comments = workItemData.comments!;
+    
+    for (const comment of comments) {
+      const commentHeader = `${comment.createdBy.displayName} - ${comment.createdDate.toLocaleDateString()}:`;
+      y = this.drawTextBlock(doc, commentHeader, x, y, width, pageHeight, bottomMargin);
+      y = await this.renderRichText(doc, comment.text, x + 4, y, width - 4, pageHeight, bottomMargin);
+      y += 3;
+    }
+    
+    return y + 3;
+  }
+
+  /**
+   * Render attachments section
+   */
+  private static async renderAttachmentsSection(
+    doc: jsPDF,
+    workItemData: ComprehensiveWorkItemData,
+    x: number,
+    y: number,
+    width: number,
+    pageHeight: number,
+    bottomMargin: number
+  ): Promise<number> {
+    
+    doc.setFontSize(14);
+    doc.setFont("helvetica", "bold");
+    y = this.drawTextBlock(doc, "Attachments", x, y, width, pageHeight, bottomMargin);
+    y += 2;
+    
+    doc.setFontSize(12);
+    doc.setFont("helvetica", "normal");
+    
+    const attachments = workItemData.attachments!;
+    
+    for (const attachment of attachments) {
+      const sizeText = attachment.size ? ` (${Math.round(attachment.size / 1024)} KB)` : '';
+      y = this.drawTextBlock(doc, `• ${attachment.name}${sizeText}`, x, y, width, pageHeight, bottomMargin);
+      if (attachment.comment) {
+        y = this.drawTextBlock(doc, `  Comment: ${attachment.comment}`, x, y, width, pageHeight, bottomMargin);
+      }
+    }
+    
+    return y + 3;
+  }
+
+  /**
+   * Render custom fields section
+   */
+  private static async renderCustomFieldsSection(
+    doc: jsPDF,
+    workItemData: ComprehensiveWorkItemData,
+    x: number,
+    y: number,
+    width: number,
+    pageHeight: number,
+    bottomMargin: number
+  ): Promise<number> {
+    
+    doc.setFontSize(14);
+    doc.setFont("helvetica", "bold");
+    y = this.drawTextBlock(doc, "Custom Fields", x, y, width, pageHeight, bottomMargin);
+    y += 2;
+    
+    doc.setFontSize(12);
+    doc.setFont("helvetica", "normal");
+    
+    const customFields = workItemData.customFields!;
+    
+    for (const [fieldName, value] of Object.entries(customFields)) {
+      const displayName = this.formatFieldName(fieldName);
+      y = this.drawTextBlock(doc, `${displayName}: ${value}`, x, y, width, pageHeight, bottomMargin);
+    }
+    
+    return y + 3;
+  }
+
+  /**
+   * Get field value from work item data
+   */
+  private static getFieldValue(workItemData: ComprehensiveWorkItemData, field: PdfFieldConfig): string | string[] | Date | number | null {
+    // Map field names to work item data properties
+    switch (field.fieldName) {
+      case 'System.Id':
+        return workItemData.id.toString();
+      case 'System.Title':
+        return workItemData.title;
+      case 'System.State':
+        return workItemData.state;
+      case 'System.AssignedTo':
+        return workItemData.assignedTo || null;
+      case 'System.CreatedBy':
+        return workItemData.createdBy || null;
+      case 'System.IterationPath':
+        return workItemData.iterationPath || null;
+      case 'System.AreaPath':
+        return workItemData.areaPath || null;
+      case 'Microsoft.VSTS.Common.Priority':
+        return workItemData.priority?.toString() || null;
+      case 'System.Tags':
+        return workItemData.tags || null;
+      case 'System.Description':
+        return workItemData.description || null;
+      case 'Microsoft.VSTS.Common.AcceptanceCriteria':
+        return workItemData.acceptanceCriteria || null;
+      case 'Microsoft.VSTS.TCM.ReproSteps':
+        return workItemData.reproductionSteps || null;
+      case 'System.CreatedDate':
+        return workItemData.createdDate || null;
+      case 'System.ChangedDate':
+        return workItemData.changedDate || null;
+      case 'System.ChangedBy':
+        return workItemData.allFields?.[field.fieldName] || null;
+      default:
+        // Try to get from allFields or customFields
+        return workItemData.allFields?.[field.fieldName] || workItemData.customFields?.[field.fieldName] || null;
+    }
+  }
+
+  /**
+   * Group fields by section
+   */
+  private static groupFieldsBySection(fields: PdfFieldConfig[]): Map<string, PdfFieldConfig[]> {
+    const sectionMap = new Map<string, PdfFieldConfig[]>();
+    
+    fields.forEach(field => {
+      if (!sectionMap.has(field.section)) {
+        sectionMap.set(field.section, []);
+      }
+      sectionMap.get(field.section)!.push(field);
+    });
+    
+    // Sort fields within each section by order
+    sectionMap.forEach(sectionFields => {
+      sectionFields.sort((a, b) => a.order - b.order);
+    });
+    
+    return sectionMap;
+  }
+
+  /**
+   * Format field name for display
+   */
+  private static formatFieldName(fieldName: string): string {
+    // Convert field names like "Custom.MyField" to "My Field"
+    const parts = fieldName.split('.');
+    const lastPart = parts[parts.length - 1];
+    return lastPart.replace(/([A-Z])/g, ' $1').trim();
+  }
+
+  /**
+   * Basic text drawing (reused from original implementation)
+   */
+  private static drawTextBlock(
+    doc: jsPDF,
+    text: string,
+    x: number,
+    y: number,
+    maxWidth: number,
+    pageHeight: number,
+    bottomMargin: number,
+    lineHeight = 6
+  ): number {
+    if (!text) return y;
+    
+    const lines = doc.splitTextToSize(text, maxWidth);
+    
+    for (const line of lines) {
+      // Check for page break
+      if (y + lineHeight > pageHeight - bottomMargin) {
+        doc.addPage();
+        y = 20; // top margin for new page
+      }
+      doc.text(line, x, y);
+      y += lineHeight;
+    }
+    
+    return y;
+  }
+
+  /**
+   * Render rich text content with full HTML processing, images, and styling
+   */
+  private static async renderRichText(
+    doc: jsPDF,
+    htmlContent: string,
+    x: number,
+    y: number,
+    width: number,
+    pageHeight: number,
+    bottomMargin: number
+  ): Promise<number> {
+    if (!htmlContent) return y;
+
+    // Convert markdown image syntax to HTML img tags
+    const htmlWithImages = this.convertMarkdownImagesToHtml(htmlContent);
+    
+    // Create DOM element for processing
+    const root = document.createElement("div");
+    root.innerHTML = htmlWithImages;
+
+    const defaultStyle: TextStyle = {
+      fontWeight: "normal",
+      fontStyle: "normal",
+      color: "#000000",
+      backgroundColor: "transparent",
+      fontSize: 12,
+      textDecoration: "none"
+    };
+
+    return await this.renderFlow(doc, root, {
+      x,
+      y,
+      width,
+      pageHeight,
+      bottomMargin,
+      lineHeight: 6,
+      style: defaultStyle
+    });
+  }
+
+  /**
+   * Full HTML flow renderer with support for images, styling, links, etc.
+   */
+  private static async renderFlow(
+    doc: jsPDF,
+    node: Node,
+    ctx: RenderContext
+  ): Promise<number> {
+    const { x, width, pageHeight, bottomMargin, lineHeight } = ctx;
+    let y = ctx.y;
+    
+    // depth-first, in-order traversal
+    async function visit(n: Node, currentStyle: TextStyle, indentLevel: number = 0): Promise<void> {
+      const type = n.nodeType;
+      if (type === Node.TEXT_NODE) {
+        const txt = PdfGenerationService.preserveWhitespace(n.nodeValue || "");
+        if (txt.trim()) {
+          // Calculate indent based on level and spaces in the text
+          const baseIndent = indentLevel * 8; // 8mm per indent level
+          const leadingSpaces = txt.match(/^\s*/)?.[0] || "";
+          const spaceIndent = leadingSpaces.length * 2; // 2mm per space character
+          const totalIndent = baseIndent + spaceIndent;
+          
+          const indentedX = x + totalIndent;
+          const adjustedWidth = width - totalIndent;
+          
+          // Use styled text block with current style and indentation
+          y = PdfGenerationService.drawStyledTextBlock(doc, txt.trim(), indentedX, y, Math.max(adjustedWidth, width * 0.3), pageHeight, bottomMargin, currentStyle, lineHeight);
+        } else if (txt.includes('\n')) {
+          // Handle whitespace-only text nodes that contain newlines (creates spacing between elements like images)
+          // But use minimal spacing to avoid double-spacing with image spacing
+          const newlineCount = (txt.match(/\n/g) || []).length;
+          y += Math.min(newlineCount * 2, 4); // Maximum 4mm spacing from newlines
+        }
+        return;
+      }
+      if (type !== Node.ELEMENT_NODE) return;
+
+      const el = n as HTMLElement;
+      const tag = el.tagName.toLowerCase();
+      
+      // Calculate new style for this element
+      const newStyle = PdfGenerationService.mergeStyles(currentStyle, PdfGenerationService.getElementStyle(el));
+      
+      // Detect indentation from CSS styles
+      const computedStyle = window.getComputedStyle(el);
+      let elementIndent = indentLevel;
+      
+      // Check for CSS indentation properties
+      const paddingLeft = parseFloat(computedStyle.paddingLeft) || 0;
+      const marginLeft = parseFloat(computedStyle.marginLeft) || 0;
+      const textIndent = parseFloat(computedStyle.textIndent) || 0;
+      
+      // Convert px to approximate indent levels (assuming 16px = 1 indent level)
+      const cssIndent = Math.round((paddingLeft + marginLeft + textIndent) / 16);
+      elementIndent = Math.max(indentLevel, cssIndent);
+      
+      // Line breaks
+      if (tag === "br") {
+        y += lineHeight;
+        return;
+      }
+      // Horizontal rule
+      if (tag === "hr") {
+        y = PdfGenerationService.ensureSpace(doc, y, 2, pageHeight, bottomMargin);
+        doc.setDrawColor(0, 0, 0);
+        doc.line(x, y, x + width, y);
+        y += lineHeight;
+        return;
+      }
+      // Images (draw at current flow position)
+      if (tag === "img") {
+        const src = el.getAttribute("src");
+        const alt = el.getAttribute("alt") || "";
+        
+        if (!src) {
+          // No src attribute, show alt text if available
+          if (alt) {
+            const indentedX = x + (elementIndent * 8);
+            const adjustedWidth = width - (elementIndent * 8);
+            y = PdfGenerationService.drawStyledTextBlock(doc, alt, indentedX, y, adjustedWidth, pageHeight, bottomMargin, newStyle, lineHeight);
+          }
+          return;
+        }
+        
+        try {
+          // Try to fetch and display the image
+          const base64 = await PdfGenerationService.fetchAsDataURL(src);
+          const dims = await PdfGenerationService.measureImage(base64);
+          const ratio = dims.width / dims.height;
+          
+          // Calculate available width after indentation
+          const imageIndent = elementIndent * 8;
+          const imgX = x + imageIndent;
+          const availableWidth = width - imageIndent;
+          
+          // target width fits available content area; keep aspect
+          let targetW = Math.min(availableWidth, dims.width * 0.264583); // px->mm approx
+          let targetH = targetW / ratio;
+          
+          // Ensure minimum reasonable size for images, but not larger than available width
+          if (targetW < 10) {
+            targetW = Math.min(10, availableWidth);
+            targetH = targetW / ratio;
+          }
+          if (targetH < 10) {
+            targetH = 10;
+            targetW = targetH * ratio;
+            // Re-check width constraint
+            if (targetW > availableWidth) {
+              targetW = availableWidth;
+              targetH = targetW / ratio;
+            }
+          }
+          
+          // page break if image doesn't fit
+          if (y + targetH > pageHeight - bottomMargin) {
+            doc.addPage();
+            y = 20; // top margin (20mm)
+          }
+          
+          const imgType = base64.startsWith("data:image/jpeg") ? "JPEG" : "PNG";
+          
+          // Render the image
+          doc.addImage(base64, imgType as any, imgX, y, targetW, targetH);
+          
+          // Check if image is wrapped in a link (parent is <a> tag)
+          const parentEl = el.parentElement;
+          if (parentEl && parentEl.tagName.toLowerCase() === "a") {
+            const href = parentEl.getAttribute("href");
+            if (href) {
+              // Add a clickable link area over the entire image
+              const finalUrl = PdfGenerationService.resolveUrl(href);
+              doc.link(imgX, y, targetW, targetH, { url: finalUrl });
+            }
+          }
+          
+          y += targetH + 2; // Move Y cursor to bottom of image with minimal spacing (2mm)
+        } catch (e) {
+          // If fetch fails, show alt text or a placeholder with link if applicable
+          const indentedX = x + (elementIndent * 8);
+          const adjustedWidth = width - (elementIndent * 8);
+          
+          // Check if image is wrapped in a link
+          const parentEl = el.parentElement;
+          const displayText = alt || "[Image not available]";
+          
+          if (parentEl && parentEl.tagName.toLowerCase() === "a") {
+            const href = parentEl.getAttribute("href");
+            if (href) {
+              const finalUrl = PdfGenerationService.resolveUrl(href);
+              const linkText = alt ? `${alt} (${finalUrl})` : `[Image not available] - Link: ${finalUrl}`;
+              
+              // Draw the text with underline to indicate it's a link
+              const linkStyle = { ...newStyle, color: "#0066cc", textDecoration: "underline" };
+              const startY = y;
+              y = PdfGenerationService.drawStyledTextBlock(doc, linkText, indentedX, y, adjustedWidth, pageHeight, bottomMargin, linkStyle, lineHeight);
+              
+              // Add clickable link area
+              const textHeight = y - startY;
+              const textWidth = Math.min(doc.getTextWidth(linkText), adjustedWidth);
+              doc.link(indentedX, startY - lineHeight + 2, textWidth, textHeight, { url: finalUrl });
+            } else {
+              y = PdfGenerationService.drawStyledTextBlock(doc, displayText, indentedX, y, adjustedWidth, pageHeight, bottomMargin, newStyle, lineHeight);
+            }
+          } else {
+            y = PdfGenerationService.drawStyledTextBlock(doc, displayText, indentedX, y, adjustedWidth, pageHeight, bottomMargin, newStyle, lineHeight);
+          }
+          y += 2; // Add minimal consistent spacing after image placeholder (2mm)
+        }
+        return;
+      }
+      // Headings -> bigger font temporarily
+      if (/^h[1-6]$/.test(tag)) {
+        const level = Number(tag[1]);
+        const sizeMap: Record<number, number> = { 1: 18, 2: 16, 3: 14, 4: 13, 5: 12, 6: 12 };
+        const headingStyle = { ...newStyle, fontSize: sizeMap[level] || 14, fontWeight: "bold" };
+        y += 2;
+        for (const c of Array.from(el.childNodes)) await visit(c, headingStyle, elementIndent);
+        y += 2;
+        return;
+      }
+      // Pre-formatted text - preserve exact spacing and indentation
+      if (tag === "pre") {
+        y += 0.5;
+        const preText = el.textContent || "";
+        const lines = preText.split('\n');
+        
+        for (const line of lines) {
+          if (line.trim() || lines.length > 1) {
+            // For pre-formatted text, preserve exact spacing
+            const leadingSpaces = line.match(/^\s*/)?.[0] || "";
+            const spaceWidth = doc.getTextWidth(" ");
+            const preIndentX = x + (leadingSpaces.length * spaceWidth);
+            const adjustedWidth = width - (leadingSpaces.length * spaceWidth);
+            
+            y = PdfGenerationService.drawStyledTextBlock(doc, line.trimStart(), preIndentX, y, Math.max(adjustedWidth, width * 0.3), pageHeight, bottomMargin, newStyle, lineHeight);
+          } else {
+            y += lineHeight; // Empty line
+          }
+        }
+        y += 2;
+        return;
+      }
+      
+      // Paragraph-like blocks: p, div, blockquote
+      if (["p", "div", "blockquote"].includes(tag)) {
+        y += 1; // Minimal spacing before paragraph
+        // Increase indent for blockquotes
+        const blockIndent = tag === "blockquote" ? elementIndent + 1 : elementIndent;
+        for (const c of Array.from(el.childNodes)) await visit(c, newStyle, blockIndent);
+        y += 1; // Minimal spacing after paragraph
+        return;
+      }
+      // Lists
+      if (tag === "ul" || tag === "ol") {
+        let index = 1;
+        for (const li of Array.from(el.children)) {
+          const bullet = tag === "ol" ? `${index++}. ` : "• ";
+          
+          // Special handling for list items with increased indentation
+          const listIndentX = x + (elementIndent * 8);
+          const listWidth = width - (elementIndent * 8);
+          const listItemContent = await PdfGenerationService.renderListItemInline(doc, li, bullet, listIndentX, y, listWidth, pageHeight, bottomMargin, newStyle, lineHeight);
+          y = listItemContent;
+          y += 2;
+        }
+        return;
+      }
+      // Inline containers (span, a, b, i, strong, em, code)
+      // Apply styling and continue with children
+      if (["span", "b", "i", "strong", "em", "code"].includes(tag)) {
+        for (const c of Array.from(el.childNodes)) await visit(c, newStyle, elementIndent);
+        return;
+      }
+      
+      // Special handling for links
+      if (tag === "a") {
+        const href = el.getAttribute("href");
+        const linkText = el.textContent || "";
+        
+        if (href && linkText.trim()) {
+          const finalUrl = PdfGenerationService.resolveUrl(href);
+          const indentedX = x + (elementIndent * 8);
+          const adjustedWidth = width - (elementIndent * 8);
+          
+          // Style links with blue color and underline
+          const linkStyle = { ...newStyle, color: "#0066cc", textDecoration: "underline" };
+          const startY = y;
+          
+          // Render the link text with special styling
+          y = PdfGenerationService.drawStyledTextBlock(doc, linkText, indentedX, y, adjustedWidth, pageHeight, bottomMargin, linkStyle, lineHeight);
+          
+          // Add clickable link area
+          const textHeight = y - startY;
+          const textWidth = Math.min(doc.getTextWidth(linkText), adjustedWidth);
+          doc.link(indentedX, startY - lineHeight + 2, textWidth, textHeight, { url: finalUrl });
+        } else {
+          // Link without href or text, process children normally
+          for (const c of Array.from(el.childNodes)) await visit(c, newStyle, elementIndent);
+        }
+        return;
+      }
+      
+      // Other inline elements
+      for (const c of Array.from(el.childNodes)) await visit(c, newStyle, elementIndent);
+    }
+    await visit(node, ctx.style, 0);
+    return y;
+  }
+
+  // All the helper functions from the original implementation
+  private static drawStyledTextBlock(
+    doc: jsPDF,
+    text: string,
+    x: number,
+    y: number,
+    maxWidth: number,
+    pageHeight: number,
+    bottomMargin: number,
+    style: TextStyle,
+    lineHeight = 6
+  ) {
+    const safe = this.preserveWhitespace(text);
+    if (!safe) return y;
+    
+    // Apply text style first
+    this.applyTextStyle(doc, style);
+    
+    // Split text by actual line breaks first
+    const manualLines = safe.split('\n');
+    
+    for (const manualLine of manualLines) {
+      if (!manualLine && manualLines.length > 1) {
+        // Empty line - add spacing
+        y += lineHeight;
+        continue;
+      }
+      
+      // Handle background color if present
+      if (style.backgroundColor && style.backgroundColor !== "transparent") {
+        const bgColor = this.hexToRgb(style.backgroundColor);
+        if (bgColor) {
+          // Calculate text dimensions for background rectangle
+          const textWidth = doc.getTextWidth(manualLine);
+          const textHeight = style.fontSize * 0.3528; // Convert pt to mm
+          
+          // Save current fill color
+          const currentFillColor = doc.getFillColor();
+          
+          // Draw background rectangle
+          doc.setFillColor(bgColor.r, bgColor.g, bgColor.b);
+          doc.rect(x - 1, y - textHeight + 1, Math.min(textWidth + 2, maxWidth), textHeight + 1, 'F');
+          
+          // Restore fill color
+          doc.setFillColor(currentFillColor);
+        }
+      }
+      
+      // Split each manual line for word wrapping while preserving leading spaces
+      const leadingSpaces = manualLine.match(/^\s*/)?.[0] || "";
+      const trimmedLine = manualLine.trimStart();
+      
+      if (trimmedLine) {
+        // Calculate indentation from leading spaces
+        const spaceWidth = doc.getTextWidth(" ");
+        const indentX = x + (leadingSpaces.length * spaceWidth);
+        const adjustedMaxWidth = maxWidth - (leadingSpaces.length * spaceWidth);
+        
+        const wrappedLines = doc.splitTextToSize(trimmedLine, Math.max(adjustedMaxWidth, maxWidth * 0.3));
+        
+        for (const line of wrappedLines) {
+          // page break if needed
+          if (y + lineHeight > pageHeight - bottomMargin) {
+            doc.addPage();
+            y = 20; // top margin for new page (20mm)
+          }
+          
+          // Draw the text
+          doc.text(line, indentX, y);
+          
+          // Add text decorations (underline and strikethrough)
+          if (style.textDecoration && style.textDecoration !== "none") {
+            this.drawTextDecorations(doc, line, indentX, y, style);
+          }
+          
+          y += lineHeight;
+        }
+      } else if (leadingSpaces) {
+        // Line with only spaces - still add the line height
+        y += lineHeight;
+      }
+    }
+    
+    return y;
+  }
+
+  private static drawTextDecorations(doc: jsPDF, text: string, x: number, y: number, style: TextStyle) {
+    if (!style.textDecoration || style.textDecoration === "none") return;
+    
+    const textWidth = doc.getTextWidth(text);
+    const fontSize = style.fontSize;
+    const lineThickness = Math.max(0.1, fontSize * 0.05); // Line thickness based on font size
+    
+    // Save current draw color
+    const currentDrawColor = doc.getDrawColor();
+    
+    // Set draw color to match text color
+    const textColor = this.hexToRgb(style.color);
+    if (textColor) {
+      doc.setDrawColor(textColor.r, textColor.g, textColor.b);
+    }
+    
+    // Set line width for decoration
+    doc.setLineWidth(lineThickness);
+    
+    // Handle different text decorations
+    if (style.textDecoration.includes("underline")) {
+      // Draw underline slightly below the text baseline
+      const underlineY = y + (fontSize * 0.1); // Adjust position relative to text baseline
+      doc.line(x, underlineY, x + textWidth, underlineY);
+    }
+    
+    if (style.textDecoration.includes("line-through") || style.textDecoration.includes("strikethrough")) {
+      // Draw strikethrough through the middle of the text
+      const strikethroughY = y - (fontSize * 0.15); // Adjust position to middle of text
+      doc.line(x, strikethroughY, x + textWidth, strikethroughY);
+    }
+    
+    if (style.textDecoration.includes("overline")) {
+      // Draw overline above the text
+      const overlineY = y - (fontSize * 0.4); // Adjust position above text
+      doc.line(x, overlineY, x + textWidth, overlineY);
+    }
+    
+    // Restore original draw color
+    doc.setDrawColor(currentDrawColor);
+    
+    // Reset line width to default
+    doc.setLineWidth(0.2);
+  }
+
+  private static preserveWhitespace(s: string) {
+    if (!s) return "";
+    
+    // For PDF, we need to preserve the original text structure
+    // Don't normalize whitespace - keep it as is for proper indentation
+    return s;
+  }
+
+  private static ensureSpace(
+    doc: jsPDF,
+    y: number,
+    needed: number,
+    pageHeight: number,
+    bottomMargin: number
+  ) {
+    if (y + needed > pageHeight - bottomMargin) {
+      doc.addPage();
+      return 20; // top margin (20mm)
+    }
+    return y;
+  }
+
+  private static async renderListItemInline(
+    doc: jsPDF,
+    li: Element,
+    bullet: string,
+    x: number,
+    y: number,
+    width: number,
+    pageHeight: number,
+    bottomMargin: number,
+    style: TextStyle,
+    lineHeight: number
+  ): Promise<number> {
+    let currentX = x;
+    let bulletRendered = false;
+    
+    // Create a custom visit function that handles the bullet inline
+    async function visitListItem(node: Node, currentStyle: TextStyle): Promise<void> {
+      const type = node.nodeType;
+      
+      if (type === Node.TEXT_NODE) {
+        const txt = PdfGenerationService.preserveWhitespace(node.nodeValue || "");
+        if (txt) {
+          let textToRender = txt;
+          if (!bulletRendered) {
+            textToRender = bullet + txt;
+            bulletRendered = true;
+          }
+          y = PdfGenerationService.drawStyledTextBlock(doc, textToRender, currentX, y, width - (currentX - x), pageHeight, bottomMargin, currentStyle, lineHeight);
+          
+          // After rendering the first text with bullet, adjust x for subsequent content
+          if (textToRender.startsWith(bullet)) {
+            currentX = x + 6; // Indent subsequent content
+          }
+        }
+        return;
+      }
+      
+      if (type !== Node.ELEMENT_NODE) return;
+      
+      const el = node as HTMLElement;
+      const tag = el.tagName.toLowerCase();
+      
+      // Calculate new style for this element
+      const newStyle = PdfGenerationService.mergeStyles(currentStyle, PdfGenerationService.getElementStyle(el));
+      
+      // Line breaks
+      if (tag === "br") {
+        y += lineHeight;
+        return;
+      }
+      
+      // For inline elements, process children with the merged style
+      if (["span", "b", "i", "strong", "em", "code"].includes(tag)) {
+        for (const c of Array.from(el.childNodes)) {
+          await visitListItem(c, newStyle);
+        }
+        return;
+      }
+      
+      // Special handling for links in list items
+      if (tag === "a") {
+        const href = el.getAttribute("href");
+        const linkText = el.textContent || "";
+        
+        if (href && linkText.trim()) {
+          const finalUrl = PdfGenerationService.resolveUrl(href);
+          let textToRender = linkText;
+          
+          if (!bulletRendered) {
+            textToRender = bullet + linkText;
+            bulletRendered = true;
+          }
+          
+          // Style links with blue color and underline
+          const linkStyle = { ...newStyle, color: "#0066cc", textDecoration: "underline" };
+          const startY = y;
+          
+          y = PdfGenerationService.drawStyledTextBlock(doc, textToRender, currentX, y, width - (currentX - x), pageHeight, bottomMargin, linkStyle, lineHeight);
+          
+          // Add clickable link area
+          const textHeight = y - startY;
+          const textWidth = Math.min(doc.getTextWidth(textToRender), width - (currentX - x));
+          doc.link(currentX, startY - lineHeight + 2, textWidth, textHeight, { url: finalUrl });
+          
+          // After rendering the first text with bullet, adjust x for subsequent content
+          if (textToRender.startsWith(bullet)) {
+            currentX = x + 6; // Indent subsequent content
+          }
+        } else {
+          // Link without href or text, process children normally
+          for (const c of Array.from(el.childNodes)) {
+            await visitListItem(c, newStyle);
+          }
+        }
+        return;
+      }
+      
+      // For other elements, treat as text with styling
+      const elementText = PdfGenerationService.preserveWhitespace(el.textContent || "");
+      if (elementText) {
+        let textToRender = elementText;
+        if (!bulletRendered) {
+          textToRender = bullet + elementText;
+          bulletRendered = true;
+        }
+        y = PdfGenerationService.drawStyledTextBlock(doc, textToRender, currentX, y, width - (currentX - x), pageHeight, bottomMargin, newStyle, lineHeight);
+        
+        // After rendering the first text with bullet, adjust x for subsequent content
+        if (textToRender.startsWith(bullet)) {
+          currentX = x + 6; // Indent subsequent content
+        }
+      }
+    }
+    
+    // Process all child nodes of the list item
+    for (const child of Array.from(li.childNodes)) {
+      await visitListItem(child, style);
+    }
+    
+    // If no content was processed, just render the bullet
+    if (!bulletRendered) {
+      y = PdfGenerationService.drawStyledTextBlock(doc, bullet, x, y, width, pageHeight, bottomMargin, style, lineHeight);
+    }
+    
+    return y;
+  }
+
+  private static async fetchAsDataURL(url: string): Promise<string> {
+    try {
+      // Handle different types of URLs
+      let fetchUrl = url;
+      
+      // If it's a relative URL, make it absolute
+      if (url.startsWith('/')) {
+        fetchUrl = window.location.origin + url;
+      } else if (!url.startsWith('http://') && !url.startsWith('https://') && !url.startsWith('data:')) {
+        // Relative URL without leading slash
+        const basePath = window.location.origin + window.location.pathname;
+        fetchUrl = basePath.substring(0, basePath.lastIndexOf('/')) + '/' + url;
+      }
+      
+      // If it's already a data URL, return it directly
+      if (url.startsWith('data:')) {
+        return url;
+      }
+      
+      // For Azure DevOps URLs, try with authentication first
+      let response;
+      try {
+        const SDK = await import("azure-devops-extension-sdk");
+        const token = await SDK.getAccessToken();
+        response = await fetch(fetchUrl, { 
+          headers: { 
+            Authorization: `Bearer ${token}`,
+            'Accept': 'image/*,*/*'
+          } 
+        });
+      } catch (authError) {
+        // If auth fails, try without authentication (for external images)
+        response = await fetch(fetchUrl, {
+          headers: {
+            'Accept': 'image/*,*/*'
+          }
+        });
+      }
+      
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      }
+      
+      const blob = await response.blob();
+      
+      // Verify it's actually an image
+      if (!blob.type.startsWith('image/')) {
+        throw new Error(`Invalid content type: ${blob.type}`);
+      }
+      
+      return await this.blobToDataURL(blob);
+    } catch (error) {
+      console.warn('Failed to fetch image:', url, error);
+      throw error;
+    }
+  }
+
+  private static blobToDataURL(blob: Blob): Promise<string> {
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result as string);
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  private static measureImage(dataUrl: string): Promise<ImageDims> {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight });
+      img.onerror = reject;
+      img.src = dataUrl;
+    });
+  }
+
+  private static getElementStyle(element: HTMLElement): Partial<TextStyle> {
+    const computedStyle = window.getComputedStyle(element);
+    const style: Partial<TextStyle> = {};
+
+    // Font weight
+    const fontWeight = computedStyle.fontWeight;
+    if (fontWeight === "bold" || parseInt(fontWeight) >= 600) {
+      style.fontWeight = "bold";
+    }
+
+    // Font style
+    if (computedStyle.fontStyle === "italic") {
+      style.fontStyle = "italic";
+    }
+
+    // Text Color - improved detection
+    const color = computedStyle.color;
+    if (color) {
+      const hexColor = this.rgbToHex(color);
+      if (hexColor && hexColor !== "#000000") {
+        style.color = hexColor;
+      }
+    }
+
+    // Background Color
+    const backgroundColor = computedStyle.backgroundColor;
+    if (backgroundColor && backgroundColor !== "rgba(0, 0, 0, 0)" && backgroundColor !== "transparent") {
+      const hexBgColor = this.rgbToHex(backgroundColor);
+      if (hexBgColor && hexBgColor !== "#ffffff" && hexBgColor !== "#000000") {
+        style.backgroundColor = hexBgColor;
+      }
+    }
+
+    // Font size
+    const fontSize = computedStyle.fontSize;
+    if (fontSize) {
+      const sizeInPx = parseFloat(fontSize);
+      style.fontSize = Math.round(sizeInPx * 0.75); // Convert px to pt approximately
+    }
+
+    // Text decoration - improved detection
+    const textDecoration = computedStyle.textDecoration;
+    if (textDecoration && textDecoration !== "none") {
+      style.textDecoration = textDecoration;
+    }
+
+    // Handle specific HTML tags for text decorations
+    const tagName = element.tagName.toLowerCase();
+    if (tagName === "strong" || tagName === "b") {
+      style.fontWeight = "bold";
+    }
+    if (tagName === "em" || tagName === "i") {
+      style.fontStyle = "italic";
+    }
+    if (tagName === "u") {
+      style.textDecoration = "underline";
+    }
+    if (tagName === "s" || tagName === "strike" || tagName === "del") {
+      style.textDecoration = "line-through";
+    }
+
+    // Handle span elements with inline styles
+    const inlineStyle = element.style;
+    if (inlineStyle.color) {
+      style.color = this.rgbToHex(inlineStyle.color);
+    }
+    if (inlineStyle.backgroundColor) {
+      style.backgroundColor = this.rgbToHex(inlineStyle.backgroundColor);
+    }
+    if (inlineStyle.fontWeight === "bold" || parseInt(inlineStyle.fontWeight) >= 600) {
+      style.fontWeight = "bold";
+    }
+    if (inlineStyle.fontStyle === "italic") {
+      style.fontStyle = "italic";
+    }
+    if (inlineStyle.textDecoration && inlineStyle.textDecoration !== "none") {
+      style.textDecoration = inlineStyle.textDecoration;
+    }
+
+    // Check for CSS classes commonly used for text decorations
+    const classList = element.classList;
+    if (classList.contains("underline") || classList.contains("text-underline")) {
+      style.textDecoration = "underline";
+    }
+    if (classList.contains("strikethrough") || classList.contains("line-through") || classList.contains("text-strikethrough")) {
+      style.textDecoration = "line-through";
+    }
+
+    return style;
+  }
+
+  private static mergeStyles(baseStyle: TextStyle, newStyle: Partial<TextStyle>): TextStyle {
+    return {
+      fontWeight: newStyle.fontWeight || baseStyle.fontWeight,
+      fontStyle: newStyle.fontStyle || baseStyle.fontStyle,
+      color: newStyle.color || baseStyle.color,
+      backgroundColor: newStyle.backgroundColor || baseStyle.backgroundColor,
+      fontSize: newStyle.fontSize || baseStyle.fontSize,
+      textDecoration: newStyle.textDecoration || baseStyle.textDecoration,
+    };
+  }
+
+  private static applyTextStyle(doc: jsPDF, style: TextStyle) {
+    // Set font size
+    doc.setFontSize(style.fontSize);
+    
+    // Set font style (normal, bold, italic, bolditalic)
+    let fontStyle = "normal";
+    if (style.fontWeight === "bold" && style.fontStyle === "italic") {
+      fontStyle = "bolditalic";
+    } else if (style.fontWeight === "bold") {
+      fontStyle = "bold";
+    } else if (style.fontStyle === "italic") {
+      fontStyle = "italic";
+    }
+    
+    // Available fonts in jsPDF: helvetica, times, courier
+    const pdfFont = "helvetica";
+    doc.setFont(pdfFont, fontStyle);
+    
+    // Set text color
+    const color = this.hexToRgb(style.color);
+    if (color) {
+      doc.setTextColor(color.r, color.g, color.b);
+    } else {
+      doc.setTextColor(0, 0, 0); // default black
+    }
+    // Note: Background color will be handled separately in drawTextBlock function
+    // as jsPDF doesn't have direct text background support
+  }
+
+  private static rgbToHex(rgb: string): string {
+    if (!rgb) return "#000000";
+    
+    // If already hex, return as is
+    if (rgb.startsWith("#")) {
+      return rgb.length === 7 ? rgb : "#000000";
+    }
+    
+    // Handle rgb(r, g, b) format
+    const rgbMatch = rgb.match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/);
+    if (rgbMatch) {
+      const r = parseInt(rgbMatch[1]);
+      const g = parseInt(rgbMatch[2]);
+      const b = parseInt(rgbMatch[3]);
+      return "#" + [r, g, b].map(x => {
+        const hex = x.toString(16);
+        return hex.length === 1 ? "0" + hex : hex;
+      }).join("");
+    }
+    
+    // Handle rgba(r, g, b, a) format
+    const rgbaMatch = rgb.match(/rgba\((\d+),\s*(\d+),\s*(\d+),\s*[\d.]+\)/);
+    if (rgbaMatch) {
+      const r = parseInt(rgbaMatch[1]);
+      const g = parseInt(rgbaMatch[2]);
+      const b = parseInt(rgbaMatch[3]);
+      return "#" + [r, g, b].map(x => {
+        const hex = x.toString(16);
+        return hex.length === 1 ? "0" + hex : hex;
+      }).join("");
+    }
+
+    // Handle named colors (basic ones)
+    const namedColors: { [key: string]: string } = {
+      "red": "#ff0000",
+      "green": "#008000",
+      "blue": "#0000ff",
+      "yellow": "#ffff00",
+      "orange": "#ffa500",
+      "purple": "#800080",
+      "pink": "#ffc0cb",
+      "brown": "#a52a2a",
+      "gray": "#808080",
+      "grey": "#808080",
+      "white": "#ffffff",
+      "black": "#000000"
+    };
+    
+    const lowerRgb = rgb.toLowerCase();
+    if (namedColors[lowerRgb]) {
+      return namedColors[lowerRgb];
+    }
+
+    // Default to black if can't parse
+    return "#000000";
+  }
+
+  private static hexToRgb(hex: string): { r: number; g: number; b: number } | null {
+    const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+    return result ? {
+      r: parseInt(result[1], 16),
+      g: parseInt(result[2], 16),
+      b: parseInt(result[3], 16)
+    } : { r: 0, g: 0, b: 0 };
+  }
+
+  private static resolveUrl(href: string): string {
+    // If already absolute URL, return as is
+    if (href.startsWith('http://') || href.startsWith('https://')) {
+      return href;
+    }
+    
+    // If it's a relative URL starting with /, prepend the Azure DevOps base URL
+    if (href.startsWith('/')) {
+      const currentUrl = window.location.origin;
+      return currentUrl + href;
+    }
+    
+    // If it's a relative URL, construct based on current page
+    if (!href.startsWith('#') && !href.startsWith('mailto:')) {
+      const currentUrl = window.location.origin + window.location.pathname;
+      const basePath = currentUrl.substring(0, currentUrl.lastIndexOf('/'));
+      return basePath + '/' + href;
+    }
+    
+    // For other cases (anchors, mailto, etc.), return as is
+    return href;
+  }
+
+  /**
+   * Converts markdown image syntax to HTML img tags
+   * Handles: ![alt text](image_url) -> <img src="image_url" alt="alt text" />
+   * Also handles common Azure DevOps image patterns
+   */
+  private static convertMarkdownImagesToHtml(text: string): string {
+    if (!text) return text;
+    
+    let convertedText = text;
+    
+    // Regex to match markdown image syntax: ![alt text](image_url)
+    // This handles optional alt text and captures the URL
+    const markdownImageRegex = /!\[([^\]]*)\]\(([^)]+)\)/g;
+    
+    convertedText = convertedText.replace(markdownImageRegex, (match, altText, imageUrl) => {
+      // Clean up the alt text and URL
+      const cleanAltText = (altText || '').trim();
+      const cleanImageUrl = imageUrl.trim();
+      
+      // Convert to HTML img tag
+      const altAttribute = cleanAltText ? ` alt="${cleanAltText.replace(/"/g, '&quot;')}"` : '';
+      return `<img src="${cleanImageUrl}"${altAttribute} />`;
+    });
+    
+    // Also handle some Azure DevOps specific patterns that might not be in standard markdown
+    // Pattern: [Image](url) (without the ! prefix)
+    const linkImageRegex = /\[Image\]\(([^)]+)\)/g;
+    convertedText = convertedText.replace(linkImageRegex, (match, imageUrl) => {
+      const cleanImageUrl = imageUrl.trim();
+      return `<img src="${cleanImageUrl}" alt="Image" />`;
+    });
+    
+    // Pattern: [ImgGIF.gif](url), [ImgJPG.jpg](url), etc.
+    const fileExtensionImageRegex = /\[(Img[A-Z]+\.[a-z]+)\]\(([^)]+)\)/g;
+    convertedText = convertedText.replace(fileExtensionImageRegex, (match, fileName, imageUrl) => {
+      const cleanImageUrl = imageUrl.trim();
+      const cleanFileName = fileName.trim();
+      return `<img src="${cleanImageUrl}" alt="${cleanFileName}" />`;
+    });
+    
+    // Convert line breaks to <br> tags for better formatting
+    convertedText = convertedText.replace(/\n/g, '<br>');
+    
+    return convertedText;
+  }
+}
