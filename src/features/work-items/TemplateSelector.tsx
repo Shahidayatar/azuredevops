@@ -1,0 +1,298 @@
+import React, { useState } from 'react';
+import { PdfTemplateType } from './types';
+import { FieldConfigurationService } from './fieldConfigurationService';
+
+interface TemplateSelectorProps {
+  selectedTemplate: PdfTemplateType;
+  onTemplateChange: (template: PdfTemplateType) => void;
+  disabled?: boolean;
+}
+
+/**
+ * Template Selector Component
+ * Provides dropdown for selecting PDF template type (Internal/External/Custom)
+ */
+export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
+  selectedTemplate,
+  onTemplateChange,
+  disabled = false
+}) => {
+  const [isExpanded, setIsExpanded] = useState(false);
+  const availableTemplates = FieldConfigurationService.getAvailableTemplates();
+  
+  const selectedTemplateInfo = availableTemplates.find(t => t.value === selectedTemplate);
+
+  const handleTemplateSelect = (templateType: PdfTemplateType) => {
+    onTemplateChange(templateType);
+    setIsExpanded(false);
+  };
+
+  return (
+    <div style={{ marginBottom: '12px' }}>
+      <label style={{ 
+        display: 'block', 
+        marginBottom: '4px', 
+        fontSize: '12px', 
+        fontWeight: '600',
+        color: '#323130'
+      }}>
+        Template:
+      </label>
+      
+      <div style={{ position: 'relative', display: 'inline-block', minWidth: '200px' }}>
+        <button
+          onClick={() => !disabled && setIsExpanded(!isExpanded)}
+          disabled={disabled}
+          style={{
+            width: '100%',
+            padding: '6px 12px',
+            border: '1px solid #8a8886',
+            borderRadius: '2px',
+            backgroundColor: disabled ? '#f3f2f1' : '#ffffff',
+            color: disabled ? '#a19f9d' : '#323130',
+            cursor: disabled ? 'not-allowed' : 'pointer',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            fontSize: '14px',
+            minHeight: '32px'
+          }}
+        >
+          <span>{selectedTemplateInfo?.label || 'Internal'}</span>
+          <span style={{ 
+            marginLeft: '8px',
+            transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
+            transition: 'transform 0.2s ease'
+          }}>
+            ▼
+          </span>
+        </button>
+
+        {isExpanded && !disabled && (
+          <>
+            {/* Backdrop to close dropdown when clicking outside */}
+            <div 
+              style={{
+                position: 'fixed',
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                zIndex: 999
+              }}
+              onClick={() => setIsExpanded(false)}
+            />
+            
+            {/* Dropdown menu */}
+            <div style={{
+              position: 'absolute',
+              top: '100%',
+              left: 0,
+              right: 0,
+              backgroundColor: '#ffffff',
+              border: '1px solid #8a8886',
+              borderRadius: '2px',
+              boxShadow: '0 2px 8px rgba(0, 0, 0, 0.1)',
+              zIndex: 1000,
+              maxHeight: '300px',
+              overflowY: 'auto'
+            }}>
+              {availableTemplates.map((template) => (
+                <div
+                  key={template.value}
+                  onClick={() => handleTemplateSelect(template.value)}
+                  style={{
+                    padding: '8px 12px',
+                    cursor: 'pointer',
+                    backgroundColor: template.value === selectedTemplate ? '#f3f2f1' : 'transparent',
+                    borderBottom: '1px solid #edebe9'
+                  }}
+                  onMouseEnter={(e) => {
+                    if (template.value !== selectedTemplate) {
+                      e.currentTarget.style.backgroundColor = '#f8f8f8';
+                    }
+                  }}
+                  onMouseLeave={(e) => {
+                    if (template.value !== selectedTemplate) {
+                      e.currentTarget.style.backgroundColor = 'transparent';
+                    }
+                  }}
+                >
+                  <div style={{ fontWeight: '600', marginBottom: '2px' }}>
+                    {template.label}
+                  </div>
+                  <div style={{ 
+                    fontSize: '12px', 
+                    color: '#605e5c',
+                    lineHeight: '1.3'
+                  }}>
+                    {template.description}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+      
+      {/* Template description */}
+      {selectedTemplateInfo && (
+        <div style={{
+          marginTop: '4px',
+          fontSize: '12px',
+          color: '#605e5c',
+          fontStyle: 'italic'
+        }}>
+          {selectedTemplateInfo.description}
+        </div>
+      )}
+    </div>
+  );
+};
+
+interface CustomFieldSelectorProps {
+  templateType: PdfTemplateType;
+  selectedFields: string[];
+  onFieldsChange: (fields: string[]) => void;
+}
+
+/**
+ * Custom Field Selector Component
+ * Shows when Custom template is selected, allows user to choose fields
+ */
+export const CustomFieldSelector: React.FC<CustomFieldSelectorProps> = ({
+  templateType,
+  selectedFields,
+  onFieldsChange
+}) => {
+  if (templateType !== PdfTemplateType.CUSTOM) {
+    return null;
+  }
+
+  const customConfig = FieldConfigurationService.getTemplateConfig(PdfTemplateType.CUSTOM);
+  const fieldsBySection = FieldConfigurationService.getFieldsBySection(PdfTemplateType.CUSTOM);
+
+  const handleFieldToggle = (fieldName: string, isRequired: boolean) => {
+    if (isRequired) return; // Can't uncheck required fields
+    
+    if (selectedFields.includes(fieldName)) {
+      onFieldsChange(selectedFields.filter(f => f !== fieldName));
+    } else {
+      onFieldsChange([...selectedFields, fieldName]);
+    }
+  };
+
+  return (
+    <div style={{
+      marginTop: '12px',
+      padding: '12px',
+      border: '1px solid #edebe9',
+      borderRadius: '4px',
+      backgroundColor: '#f8f8f8'
+    }}>
+      <div style={{
+        fontSize: '14px',
+        fontWeight: '600',
+        marginBottom: '8px',
+        color: '#323130'
+      }}>
+        Select Fields to Include:
+      </div>
+
+      {Array.from(fieldsBySection.entries()).map(([sectionName, fields]) => (
+        <div key={sectionName} style={{ marginBottom: '12px' }}>
+          <div style={{
+            fontSize: '12px',
+            fontWeight: '600',
+            marginBottom: '6px',
+            color: '#605e5c',
+            textTransform: 'capitalize'
+          }}>
+            {sectionName}
+          </div>
+          
+          {fields.map((field) => {
+            const isChecked = selectedFields.includes(field.fieldName);
+            const isRequired = field.isRequired;
+            
+            return (
+              <label
+                key={field.fieldName}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  marginBottom: '4px',
+                  cursor: isRequired ? 'not-allowed' : 'pointer',
+                  opacity: isRequired ? 0.7 : 1
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={isChecked}
+                  onChange={() => handleFieldToggle(field.fieldName, isRequired)}
+                  disabled={isRequired}
+                  style={{
+                    marginRight: '8px',
+                    cursor: isRequired ? 'not-allowed' : 'pointer'
+                  }}
+                />
+                <span style={{
+                  fontSize: '12px',
+                  color: '#323130'
+                }}>
+                  {field.displayName}
+                  {isRequired && (
+                    <span style={{ color: '#d13438', marginLeft: '4px' }}>*</span>
+                  )}
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      ))}
+
+      {/* Additional options for custom template */}
+      <div style={{
+        borderTop: '1px solid #edebe9',
+        paddingTop: '8px',
+        marginTop: '8px'
+      }}>
+        <div style={{
+          fontSize: '12px',
+          fontWeight: '600',
+          marginBottom: '6px',
+          color: '#605e5c'
+        }}>
+          Additional Options:
+        </div>
+        
+        <label style={{ display: 'flex', alignItems: 'center', marginBottom: '4px', cursor: 'pointer' }}>
+          <input
+            type="checkbox"
+            defaultChecked={customConfig.includeComments}
+            style={{ marginRight: '8px' }}
+          />
+          <span style={{ fontSize: '12px', color: '#323130' }}>Include Comments</span>
+        </label>
+        
+        <label style={{ display: 'flex', alignItems: 'center', marginBottom: '4px', cursor: 'pointer' }}>
+          <input
+            type="checkbox"
+            defaultChecked={customConfig.includeLinks}
+            style={{ marginRight: '8px' }}
+          />
+          <span style={{ fontSize: '12px', color: '#323130' }}>Include Links</span>
+        </label>
+        
+        <label style={{ display: 'flex', alignItems: 'center', marginBottom: '4px', cursor: 'pointer' }}>
+          <input
+            type="checkbox"
+            defaultChecked={customConfig.includeAttachments}
+            style={{ marginRight: '8px' }}
+          />
+          <span style={{ fontSize: '12px', color: '#323130' }}>Include Attachments</span>
+        </label>
+      </div>
+    </div>
+  );
+};
