@@ -113,29 +113,42 @@ export class PdfGenerationService {
     
     doc.setFontSize(18);
     
+    // Format header as "#[id]: [title]"
+    const headerText = `#${workItemData.id}: ${workItemData.title}`;
+    
     // For Internal template, make work item ID clickable
     if (template.type === PdfTemplateType.INTERNAL) {
-      const workItemText = `Work Item #${workItemData.id}`;
-      const textWidth = doc.getTextWidth(workItemText);
+      const idText = `#${workItemData.id}`;
+      const idTextWidth = doc.getTextWidth(idText);
+      const colonText = `: ${workItemData.title}`;
       
       // Construct the Azure DevOps work item URL
       const encodedProjectName = encodeURIComponent(workItemData.projectName);
       const workItemUrl = `https://dev.azure.com/${workItemData.organizationName}/${encodedProjectName}/_workitems/edit/${workItemData.id}/`;
       
-      // Add the text with a link
-      doc.textWithLink(workItemText, x, y, { url: workItemUrl });
+      // Add the ID part with a link
+      doc.textWithLink(idText, x, y, { url: workItemUrl });
       
       // Add visual indication that it's a link (underline)
       doc.setDrawColor(0, 0, 255);
       doc.setLineWidth(0.2);
-      doc.line(x, y + 1, x + textWidth, y + 1);
+      doc.line(x, y + 1, x + idTextWidth, y + 1);
       doc.setDrawColor(0, 0, 0);
+      
+      // Add the rest of the text (colon and title) without link
+      doc.text(colonText, x + idTextWidth, y);
     } else {
       // For External template, just show text without link
-      doc.text(`Work Item #${workItemData.id}`, x, y);
+      doc.text(headerText, x, y);
     }
     
     y += 8;
+
+    // Add project name
+    doc.setFontSize(14);
+    doc.setFont("helvetica", "normal");
+    y = this.drawTextBlock(doc, `Project: ${workItemData.projectName}`, x, y, width, pageHeight, bottomMargin);
+    y += 4; // Add spacing after project name
 
     // Render header fields
     doc.setFontSize(12);
