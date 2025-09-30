@@ -87,9 +87,24 @@ export class PdfGenerationService {
       cursorY = await this.renderAttachmentsSection(doc, workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
     }
     
-    // Render custom fields if present
+    // Render custom fields section for Internal and External templates (always include all)
+    // For Custom template, only include selected custom fields
     if (workItemData.customFields && Object.keys(workItemData.customFields).length > 0) {
-      cursorY = await this.renderCustomFieldsSection(doc, workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+      let customFieldsToRender = workItemData.customFields;
+      
+      // For custom template, filter to only selected fields
+      if (template.type === PdfTemplateType.CUSTOM && options.selectedCustomFields) {
+        customFieldsToRender = {};
+        options.selectedCustomFields.forEach(fieldName => {
+          if (workItemData.customFields![fieldName] !== undefined) {
+            customFieldsToRender[fieldName] = workItemData.customFields![fieldName];
+          }
+        });
+      }
+      
+      if (Object.keys(customFieldsToRender).length > 0) {
+        cursorY = await this.renderCustomFieldsSectionDirect(doc, customFieldsToRender, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+      }
     }
     
     // Generate and save the PDF
@@ -116,31 +131,28 @@ export class PdfGenerationService {
     // Format header as "#[id]: [title]"
     const headerText = `#${workItemData.id}: ${workItemData.title}`;
     
-    // For Internal template, make work item ID clickable
+    // Make work item ID clickable for all templates
+    const idText = `#${workItemData.id}`;
+    const idTextWidth = doc.getTextWidth(idText);
+    const colonText = `: ${workItemData.title}`;
+    
+    // Construct the Azure DevOps work item URL
+    const encodedProjectName = encodeURIComponent(workItemData.projectName);
+    const workItemUrl = `https://dev.azure.com/${workItemData.organizationName}/${encodedProjectName}/_workitems/edit/${workItemData.id}/`;
+    
+    // Add the ID part with a link
+    doc.textWithLink(idText, x, y, { url: workItemUrl });
+    
+    // Add visual indication that it's a link (underline) for Internal template
     if (template.type === PdfTemplateType.INTERNAL) {
-      const idText = `#${workItemData.id}`;
-      const idTextWidth = doc.getTextWidth(idText);
-      const colonText = `: ${workItemData.title}`;
-      
-      // Construct the Azure DevOps work item URL
-      const encodedProjectName = encodeURIComponent(workItemData.projectName);
-      const workItemUrl = `https://dev.azure.com/${workItemData.organizationName}/${encodedProjectName}/_workitems/edit/${workItemData.id}/`;
-      
-      // Add the ID part with a link
-      doc.textWithLink(idText, x, y, { url: workItemUrl });
-      
-      // Add visual indication that it's a link (underline)
       doc.setDrawColor(0, 0, 255);
       doc.setLineWidth(0.2);
       doc.line(x, y + 1, x + idTextWidth, y + 1);
       doc.setDrawColor(0, 0, 0);
-      
-      // Add the rest of the text (colon and title) without link
-      doc.text(colonText, x + idTextWidth, y);
-    } else {
-      // For External template, just show text without link
-      doc.text(headerText, x, y);
     }
+    
+    // Add the rest of the text (colon and title) without link
+    doc.text(colonText, x + idTextWidth, y);
     
     y += 8;
 
@@ -352,6 +364,10 @@ export class PdfGenerationService {
     bottomMargin: number
   ): Promise<number> {
     
+    if (!workItemData.customFields || Object.keys(workItemData.customFields).length === 0) {
+      return y;
+    }
+    
     doc.setFontSize(14);
     doc.setFont("helvetica", "bold");
     y = this.drawTextBlock(doc, "Custom Fields", x, y, width, pageHeight, bottomMargin);
@@ -360,11 +376,36 @@ export class PdfGenerationService {
     doc.setFontSize(12);
     doc.setFont("helvetica", "normal");
     
-    const customFields = workItemData.customFields!;
+    const customFields = workItemData.customFields;
     
-    for (const [fieldName, value] of Object.entries(customFields)) {
-      const displayName = this.formatFieldName(fieldName);
-      y = this.drawTextBlock(doc, `${displayName}: ${value}`, x, y, width, pageHeight, bottomMargin);
+    // Sort custom fields alphabetically by display name for consistent output
+    const sortedFields = Object.entries(customFields).sort(([fieldNameA, fieldDataA], [fieldNameB, fieldDataB]) => {
+      const displayNameA = (typeof fieldDataA === 'object' && fieldDataA.displayName) 
+        ? fieldDataA.displayName 
+        : this.formatFieldName(fieldNameA);
+      const displayNameB = (typeof fieldDataB === 'object' && fieldDataB.displayName) 
+        ? fieldDataB.displayName 
+        : this.formatFieldName(fieldNameB);
+      return displayNameA.localeCompare(displayNameB);
+    });
+    
+    for (const [fieldName, fieldData] of sortedFields) {
+      // Use the actual display name from Azure DevOps if available, otherwise format the field name
+      const displayName = (typeof fieldData === 'object' && fieldData.displayName) 
+        ? fieldData.displayName 
+        : this.formatFieldName(fieldName);
+      
+      // Get the actual value (handle both old and new format)
+      const actualValue = (typeof fieldData === 'object' && fieldData.hasOwnProperty('value')) 
+        ? fieldData.value 
+        : fieldData;
+      
+      const formattedValue = this.formatCustomFieldValue(actualValue);
+      
+      if (formattedValue && formattedValue.trim()) {
+        y = this.drawTextBlock(doc, `${displayName}: ${formattedValue}`, x, y, width, pageHeight, bottomMargin);
+        y += 1; // Add small spacing between fields
+      }
     }
     
     return y + 3;
@@ -439,8 +480,164 @@ export class PdfGenerationService {
   private static formatFieldName(fieldName: string): string {
     // Convert field names like "Custom.MyField" to "My Field"
     const parts = fieldName.split('.');
-    const lastPart = parts[parts.length - 1];
-    return lastPart.replace(/([A-Z])/g, ' $1').trim();
+    let lastPart = parts[parts.length - 1];
+    
+    // Handle common separators first (underscores, hyphens)
+    let formatted = lastPart.replace(/[_-]/g, ' ');
+    
+    // Add spaces before capital letters (camelCase like "MyFieldName")
+    formatted = formatted.replace(/([a-z])([A-Z])/g, '$1 $2');
+    
+    // For all-lowercase concatenated words, try some common patterns
+    if (formatted === lastPart && !/[A-Z\s_-]/.test(formatted)) {
+      // Handle specific known patterns for common word endings
+      formatted = formatted
+        .replace(/field$/i, ' Field')
+        .replace(/name$/i, ' Name')
+        .replace(/type$/i, ' Type')
+        .replace(/date$/i, ' Date')
+        .replace(/time$/i, ' Time')
+        .replace(/id$/i, ' ID')
+        .replace(/code$/i, ' Code')
+        .replace(/status$/i, ' Status')
+        .replace(/value$/i, ' Value')
+        // Handle common prefixes
+        .replace(/^custom/i, 'Custom ')
+        .replace(/^user/i, 'User ')
+        .replace(/^system/i, 'System ')
+        .replace(/^work/i, 'Work ')
+        .replace(/^project/i, 'Project ');
+      
+      // If still no spaces, try to split long words at a reasonable point
+      if (!formatted.includes(' ') && formatted.length > 6) {
+        // For "shahidcustomfield" - try to find a good split point
+        const possibleSplits = [
+          { pattern: /(custom)/i, replacement: '$1 ' },
+          { pattern: /(field)/i, replacement: ' $1' },
+          { pattern: /(.{6})(.+)/, replacement: '$1 $2' } // Fallback: split at 6 chars
+        ];
+        
+        for (const split of possibleSplits) {
+          const newFormatted = formatted.replace(split.pattern, split.replacement);
+          if (newFormatted !== formatted) {
+            formatted = newFormatted;
+            break;
+          }
+        }
+      }
+    }
+    
+    // Clean up multiple spaces and trim
+    formatted = formatted.replace(/\s+/g, ' ').trim();
+    
+    // Capitalize first letter of each word
+    return formatted.split(' ')
+                   .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+                   .join(' ');
+  }
+
+  /**
+   * Format custom field value for display
+   */
+  private static formatCustomFieldValue(value: any): string {
+    if (value === null || value === undefined) {
+      return '(No value set)';
+    }
+    
+    // Handle empty strings
+    if (value === '') {
+      return '(No value set)';
+    }
+    
+    // Handle arrays (multi-value fields)
+    if (Array.isArray(value)) {
+      const filteredValues = value.map(v => String(v).trim()).filter(v => v);
+      return filteredValues.length > 0 ? filteredValues.join(', ') : '(No value set)';
+    }
+    
+    // Handle objects (user fields, etc.)
+    if (typeof value === 'object') {
+      if (value.displayName) {
+        return String(value.displayName).trim() || '(No value set)';
+      }
+      if (value.name) {
+        return String(value.name).trim() || '(No value set)';
+      }
+      // For other objects, try to stringify meaningfully
+      const stringValue = String(value).trim();
+      return stringValue && stringValue !== '[object Object]' ? stringValue : '(No value set)';
+    }
+    
+    // Handle dates
+    if (value instanceof Date) {
+      return value.toLocaleDateString();
+    }
+    
+    // Handle boolean values
+    if (typeof value === 'boolean') {
+      return value ? 'Yes' : 'No';
+    }
+    
+    // Default string conversion
+    const stringValue = String(value).trim();
+    return stringValue || '(No value set)';
+  }
+
+  /**
+   * Render custom fields section directly from custom fields object
+   */
+  private static async renderCustomFieldsSectionDirect(
+    doc: jsPDF,
+    customFields: { [fieldName: string]: any },
+    x: number,
+    y: number,
+    width: number,
+    pageHeight: number,
+    bottomMargin: number
+  ): Promise<number> {
+    
+    if (!customFields || Object.keys(customFields).length === 0) {
+      return y;
+    }
+    
+    doc.setFontSize(14);
+    doc.setFont("helvetica", "bold");
+    y = this.drawTextBlock(doc, "Custom Fields", x, y, width, pageHeight, bottomMargin);
+    y += 2;
+    
+    doc.setFontSize(12);
+    doc.setFont("helvetica", "normal");
+    
+    // Sort custom fields alphabetically by display name for consistent output
+    const sortedFields = Object.entries(customFields).sort(([fieldNameA, fieldDataA], [fieldNameB, fieldDataB]) => {
+      const displayNameA = (typeof fieldDataA === 'object' && fieldDataA.displayName) 
+        ? fieldDataA.displayName 
+        : this.formatFieldName(fieldNameA);
+      const displayNameB = (typeof fieldDataB === 'object' && fieldDataB.displayName) 
+        ? fieldDataB.displayName 
+        : this.formatFieldName(fieldNameB);
+      return displayNameA.localeCompare(displayNameB);
+    });
+    
+    for (const [fieldName, fieldData] of sortedFields) {
+      // Use the actual display name from Azure DevOps if available, otherwise format the field name
+      const displayName = (typeof fieldData === 'object' && fieldData.displayName) 
+        ? fieldData.displayName 
+        : this.formatFieldName(fieldName);
+      
+      // Get the actual value (handle both old and new format)
+      const actualValue = (typeof fieldData === 'object' && fieldData.hasOwnProperty('value')) 
+        ? fieldData.value 
+        : fieldData;
+      
+      const formattedValue = this.formatCustomFieldValue(actualValue);
+      
+      // Always show custom fields, even if empty
+      y = this.drawTextBlock(doc, `${displayName}: ${formattedValue}`, x, y, width, pageHeight, bottomMargin);
+      y += 1; // Add small spacing between fields
+    }
+    
+    return y + 3;
   }
 
   /**

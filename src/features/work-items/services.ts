@@ -12,6 +12,7 @@ import {
   INTERNAL_TEMPLATE_FIELDS 
 } from './types';
 import { FieldConfigurationService } from './fieldConfigurationService';
+import { getCustomFields, getAllWorkItemFieldValues } from '../../common/api';
 
 /**
  * Enhanced Work Item Service
@@ -32,8 +33,12 @@ export class WorkItemService {
     const workItemFormService = await SDK.getService<IWorkItemFormService>(WorkItemTrackingServiceIds.WorkItemFormService);
     const workItemId = await workItemFormService.getId();
     
-    // Get all field values
-    const fields = await workItemFormService.getFieldValues(fieldNames);
+    // Get all field values (including custom fields)
+    const allFields = await getAllWorkItemFieldValues();
+    const templateFields = await workItemFormService.getFieldValues(fieldNames);
+    
+    // Get custom fields
+    const customFields = await getCustomFields();
     
     // Get project and organization info
     const projectName = await this.getCurrentProjectName();
@@ -42,68 +47,68 @@ export class WorkItemService {
     // Build the comprehensive data object
     const workItemData: ComprehensiveWorkItemData = {
       id: workItemId,
-      title: String(fields[INTERNAL_TEMPLATE_FIELDS.TITLE] || ''),
-      state: String(fields[INTERNAL_TEMPLATE_FIELDS.STATE] || ''),
-      workItemType: String(fields[INTERNAL_TEMPLATE_FIELDS.WORK_ITEM_TYPE] || ''),
+      title: String(templateFields[INTERNAL_TEMPLATE_FIELDS.TITLE] || allFields[INTERNAL_TEMPLATE_FIELDS.TITLE] || ''),
+      state: String(templateFields[INTERNAL_TEMPLATE_FIELDS.STATE] || allFields[INTERNAL_TEMPLATE_FIELDS.STATE] || ''),
+      workItemType: String(templateFields[INTERNAL_TEMPLATE_FIELDS.WORK_ITEM_TYPE] || allFields[INTERNAL_TEMPLATE_FIELDS.WORK_ITEM_TYPE] || ''),
       projectName,
       organizationName,
-      allFields: fields
+      allFields: allFields,
+      customFields: customFields
     };
 
     // Add optional fields based on template
-    if (fields[INTERNAL_TEMPLATE_FIELDS.ASSIGNED_TO]) {
-      workItemData.assignedTo = this.extractDisplayName(fields[INTERNAL_TEMPLATE_FIELDS.ASSIGNED_TO]);
+    if (allFields[INTERNAL_TEMPLATE_FIELDS.ASSIGNED_TO]) {
+      workItemData.assignedTo = this.extractDisplayName(allFields[INTERNAL_TEMPLATE_FIELDS.ASSIGNED_TO]);
     }
     
-    if (fields[INTERNAL_TEMPLATE_FIELDS.CREATED_BY]) {
-      workItemData.createdBy = this.extractDisplayName(fields[INTERNAL_TEMPLATE_FIELDS.CREATED_BY]);
+    if (allFields[INTERNAL_TEMPLATE_FIELDS.CREATED_BY]) {
+      workItemData.createdBy = this.extractDisplayName(allFields[INTERNAL_TEMPLATE_FIELDS.CREATED_BY]);
     }
     
-    if (fields[INTERNAL_TEMPLATE_FIELDS.ITERATION_PATH]) {
-      workItemData.iterationPath = String(fields[INTERNAL_TEMPLATE_FIELDS.ITERATION_PATH]);
+    if (allFields[INTERNAL_TEMPLATE_FIELDS.ITERATION_PATH]) {
+      workItemData.iterationPath = String(allFields[INTERNAL_TEMPLATE_FIELDS.ITERATION_PATH]);
     }
     
-    if (fields[INTERNAL_TEMPLATE_FIELDS.AREA_PATH]) {
-      workItemData.areaPath = String(fields[INTERNAL_TEMPLATE_FIELDS.AREA_PATH]);
+    if (allFields[INTERNAL_TEMPLATE_FIELDS.AREA_PATH]) {
+      workItemData.areaPath = String(allFields[INTERNAL_TEMPLATE_FIELDS.AREA_PATH]);
     }
     
-    if (fields[INTERNAL_TEMPLATE_FIELDS.PRIORITY]) {
-      workItemData.priority = Number(fields[INTERNAL_TEMPLATE_FIELDS.PRIORITY]) || 0;
+    if (allFields[INTERNAL_TEMPLATE_FIELDS.PRIORITY]) {
+      workItemData.priority = Number(allFields[INTERNAL_TEMPLATE_FIELDS.PRIORITY]) || 0;
     }
     
-    if (fields[INTERNAL_TEMPLATE_FIELDS.TAGS]) {
-      workItemData.tags = this.parseTags(String(fields[INTERNAL_TEMPLATE_FIELDS.TAGS]));
+    if (allFields[INTERNAL_TEMPLATE_FIELDS.TAGS]) {
+      workItemData.tags = this.parseTags(String(allFields[INTERNAL_TEMPLATE_FIELDS.TAGS]));
     }
     
-    if (fields[INTERNAL_TEMPLATE_FIELDS.DESCRIPTION]) {
-      workItemData.description = String(fields[INTERNAL_TEMPLATE_FIELDS.DESCRIPTION]);
+    if (allFields[INTERNAL_TEMPLATE_FIELDS.DESCRIPTION]) {
+      workItemData.description = String(allFields[INTERNAL_TEMPLATE_FIELDS.DESCRIPTION]);
     }
     
-    if (fields[INTERNAL_TEMPLATE_FIELDS.ACCEPTANCE_CRITERIA]) {
-      workItemData.acceptanceCriteria = String(fields[INTERNAL_TEMPLATE_FIELDS.ACCEPTANCE_CRITERIA]);
+    if (allFields[INTERNAL_TEMPLATE_FIELDS.ACCEPTANCE_CRITERIA]) {
+      workItemData.acceptanceCriteria = String(allFields[INTERNAL_TEMPLATE_FIELDS.ACCEPTANCE_CRITERIA]);
     }
     
-    if (fields[INTERNAL_TEMPLATE_FIELDS.REPRODUCTION_STEPS]) {
-      workItemData.reproductionSteps = String(fields[INTERNAL_TEMPLATE_FIELDS.REPRODUCTION_STEPS]);
+    if (allFields[INTERNAL_TEMPLATE_FIELDS.REPRODUCTION_STEPS]) {
+      workItemData.reproductionSteps = String(allFields[INTERNAL_TEMPLATE_FIELDS.REPRODUCTION_STEPS]);
     }
     
-    if (fields[INTERNAL_TEMPLATE_FIELDS.CREATED_DATE]) {
-      workItemData.createdDate = new Date(String(fields[INTERNAL_TEMPLATE_FIELDS.CREATED_DATE]));
+    if (allFields[INTERNAL_TEMPLATE_FIELDS.CREATED_DATE]) {
+      workItemData.createdDate = new Date(String(allFields[INTERNAL_TEMPLATE_FIELDS.CREATED_DATE]));
     }
     
-    if (fields[INTERNAL_TEMPLATE_FIELDS.CHANGED_DATE]) {
-      workItemData.changedDate = new Date(String(fields[INTERNAL_TEMPLATE_FIELDS.CHANGED_DATE]));
+    if (allFields[INTERNAL_TEMPLATE_FIELDS.CHANGED_DATE]) {
+      workItemData.changedDate = new Date(String(allFields[INTERNAL_TEMPLATE_FIELDS.CHANGED_DATE]));
     }
 
     // For now, we'll start without extended data (comments, links, attachments) 
     // and add them in a future iteration
-    if (templateType === PdfTemplateType.INTERNAL) {
-      // Placeholder for extended data - we'll implement this incrementally
-      workItemData.comments = [];
-      workItemData.links = {};
-      workItemData.attachments = [];
-      workItemData.customFields = {};
-    }
+    // Placeholder for extended data - we'll implement this incrementally
+    workItemData.comments = [];
+    workItemData.links = {};
+    workItemData.attachments = [];
+    
+    // Note: customFields are already populated above for all template types
     
     return workItemData;
   }

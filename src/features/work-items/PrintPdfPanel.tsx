@@ -8,6 +8,7 @@ import { TemplateSelector, CustomFieldSelector } from "./TemplateSelector";
 export const PrintPdfPanel: React.FC = () => {
   const [selectedTemplate, setSelectedTemplate] = useState<PdfTemplateType>(PdfTemplateType.INTERNAL);
   const [customSelectedFields, setCustomSelectedFields] = useState<string[]>([]);
+  const [selectedCustomFields, setSelectedCustomFields] = useState<string[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
 
   const handlePrint = async () => {
@@ -34,6 +35,7 @@ export const PrintPdfPanel: React.FC = () => {
       await PdfGenerationService.generatePdf({
         template: templateConfig,
         workItemData,
+        selectedCustomFields: selectedTemplate === PdfTemplateType.CUSTOM ? selectedCustomFields : undefined,
         pageSettings: {
           format: 'a4',
           orientation: 'portrait',
@@ -56,6 +58,7 @@ export const PrintPdfPanel: React.FC = () => {
     if (template === PdfTemplateType.CUSTOM) {
       const requiredFields = FieldConfigurationService.getRequiredFieldNames(template);
       setCustomSelectedFields(requiredFields);
+      setSelectedCustomFields([]); // Reset custom fields selection
     }
   };
 
@@ -97,6 +100,8 @@ export const PrintPdfPanel: React.FC = () => {
         templateType={selectedTemplate}
         selectedFields={customSelectedFields}
         onFieldsChange={setCustomSelectedFields}
+        selectedCustomFields={selectedCustomFields}
+        onCustomFieldsChange={setSelectedCustomFields}
       />
 
       <div style={{ 
@@ -159,13 +164,13 @@ export const PrintPdfPanel: React.FC = () => {
             lineHeight: '1.4'
           }}>
             {selectedTemplate === PdfTemplateType.INTERNAL && (
-              <>This template includes all work item details: title, state, assignment, priority, description, acceptance criteria, comments, links, and attachments - ideal for internal documentation and comprehensive reviews.</>
+              <>This template includes all work item details: title, state, assignment, priority, description, acceptance criteria, custom fields, comments, links, and attachments - ideal for internal documentation and comprehensive reviews.</>
             )}
             {selectedTemplate === PdfTemplateType.EXTERNAL && (
-              <>This template includes only essential information: title, state, priority, and description - perfect for sharing with external stakeholders while keeping sensitive details private.</>
+              <>This template includes essential information: title, state, priority, description, and all custom fields - perfect for sharing with external stakeholders while keeping sensitive internal details private.</>
             )}
             {selectedTemplate === PdfTemplateType.CUSTOM && (
-              <>This template includes only the fields you select above - customize exactly what information to include in your PDF export.</>
+              <>This template includes only the fields and custom fields you select above - customize exactly what information to include in your PDF export.</>
             )}
           </div>
         </div>
