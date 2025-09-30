@@ -107,6 +107,7 @@ export interface PdfGenerationOptions {
   template: PdfTemplateConfig;
   workItemData: ComprehensiveWorkItemData;
   filename?: string;
+  selectedCustomFields?: string[]; // For custom template type
   
   // Advanced options for future use
   pageSettings?: {

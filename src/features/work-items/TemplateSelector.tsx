@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { PdfTemplateType } from './types';
 import { FieldConfigurationService } from './fieldConfigurationService';
+import { getAvailableCustomFields } from '../../common/api';
+import type { WorkItemField } from 'azure-devops-extension-api/WorkItemTracking';
 
 interface TemplateSelectorProps {
   selectedTemplate: PdfTemplateType;
@@ -154,6 +156,8 @@ interface CustomFieldSelectorProps {
   templateType: PdfTemplateType;
   selectedFields: string[];
   onFieldsChange: (fields: string[]) => void;
+  selectedCustomFields?: string[];
+  onCustomFieldsChange?: (fields: string[]) => void;
 }
 
 /**
@@ -163,8 +167,32 @@ interface CustomFieldSelectorProps {
 export const CustomFieldSelector: React.FC<CustomFieldSelectorProps> = ({
   templateType,
   selectedFields,
-  onFieldsChange
+  onFieldsChange,
+  selectedCustomFields = [],
+  onCustomFieldsChange
 }) => {
+  const [availableCustomFields, setAvailableCustomFields] = useState<WorkItemField[]>([]);
+  const [isLoadingCustomFields, setIsLoadingCustomFields] = useState(false);
+
+  useEffect(() => {
+    if (templateType === PdfTemplateType.CUSTOM) {
+      loadAvailableCustomFields();
+    }
+  }, [templateType]);
+
+  const loadAvailableCustomFields = async () => {
+    try {
+      setIsLoadingCustomFields(true);
+      const fields = await getAvailableCustomFields();
+      setAvailableCustomFields(fields);
+    } catch (error) {
+      console.error('Failed to load available custom fields:', error);
+      setAvailableCustomFields([]);
+    } finally {
+      setIsLoadingCustomFields(false);
+    }
+  };
+
   if (templateType !== PdfTemplateType.CUSTOM) {
     return null;
   }
@@ -179,6 +207,16 @@ export const CustomFieldSelector: React.FC<CustomFieldSelectorProps> = ({
       onFieldsChange(selectedFields.filter(f => f !== fieldName));
     } else {
       onFieldsChange([...selectedFields, fieldName]);
+    }
+  };
+
+  const handleCustomFieldToggle = (fieldName: string) => {
+    if (!onCustomFieldsChange) return;
+    
+    if (selectedCustomFields.includes(fieldName)) {
+      onCustomFieldsChange(selectedCustomFields.filter(f => f !== fieldName));
+    } else {
+      onCustomFieldsChange([...selectedCustomFields, fieldName]);
     }
   };
 
@@ -250,6 +288,90 @@ export const CustomFieldSelector: React.FC<CustomFieldSelectorProps> = ({
           })}
         </div>
       ))}
+
+      {/* Custom Fields Section */}
+      <div style={{
+        borderTop: '1px solid #edebe9',
+        paddingTop: '8px',
+        marginTop: '8px'
+      }}>
+        <div style={{
+          fontSize: '12px',
+          fontWeight: '600',
+          marginBottom: '6px',
+          color: '#605e5c'
+        }}>
+          Custom Fields:
+        </div>
+        
+        {isLoadingCustomFields ? (
+          <div style={{ 
+            fontSize: '12px', 
+            color: '#605e5c', 
+            fontStyle: 'italic',
+            padding: '8px 0'
+          }}>
+            Loading available custom fields...
+          </div>
+        ) : availableCustomFields.length > 0 ? (
+          <div style={{ maxHeight: '120px', overflowY: 'auto', marginBottom: '8px' }}>
+            {availableCustomFields.map((field) => {
+              const isChecked = selectedCustomFields.includes(field.referenceName);
+              
+              return (
+                <label
+                  key={field.referenceName}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    marginBottom: '4px',
+                    cursor: 'pointer'
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={isChecked}
+                    onChange={() => handleCustomFieldToggle(field.referenceName)}
+                    style={{
+                      marginRight: '8px'
+                    }}
+                  />
+                  <span style={{
+                    fontSize: '12px',
+                    color: '#323130'
+                  }}>
+                    {field.name}
+                    {field.description && (
+                      <span style={{ color: '#605e5c', marginLeft: '4px' }}>
+                        ({field.type?.toString() || 'String'})
+                      </span>
+                    )}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        ) : (
+          <div style={{ 
+            fontSize: '12px', 
+            color: '#605e5c', 
+            fontStyle: 'italic',
+            padding: '8px 0'
+          }}>
+            No custom fields found for this work item type.
+          </div>
+        )}
+        
+        {availableCustomFields.length > 0 && (
+          <div style={{ 
+            fontSize: '11px', 
+            color: '#a19f9d', 
+            fontStyle: 'italic'
+          }}>
+            Select which custom fields to include in your PDF.
+          </div>
+        )}
+      </div>
 
       {/* Additional options for custom template */}
       <div style={{
