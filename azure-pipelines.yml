@@ -1,36 +1,36 @@
-trigger:
-  branches:
-    include:
-      - dev
+trigger: none   # no auto-trigger, you run it manually for now
 
 pool:
   vmImage: 'ubuntu-latest'
 
 variables:
-  publisherId: 'elcaInformatik'       # Use your publisher name
-  extensionId: 'print-pdf-button'     # Use your extension ID
-  devOrgName: 'shahiddayatar'         # Use your Azure DevOps org name for dev
-  pat: $(extensionPat)                # Use the pipeline secret
+  NODE_VERSION: '18.x'
+  PUBLISHER_ID: 'your-publisher-id'
 
 steps:
   - task: NodeTool@0
     inputs:
-      versionSpec: '18.x'
-    displayName: 'Use Node.js'
+      versionSpec: $(NODE_VERSION)
+    displayName: "Use Node.js $(NODE_VERSION)"
 
-  - script: |
-      npm install
-      npm run build
-    displayName: 'Install dependencies and build extension'
+  - script: npm install -g tfx-cli json
+    displayName: "Install TFX CLI + json tool"
 
-  - script: |
-      npx tfx extension create --manifest-globs vss-extension.json --output-path dist/print-pdf-button.vsix
-    displayName: 'Package .vsix extension'
+  - script: npm install
+    displayName: "Install dependencies"
 
+  # auto-bump patch version in vss-extension.json
   - script: |
-      npx tfx extension publish --manifest-globs vss-extension.json \
-        --publisher $(publisherId) \
-        --extension-id $(extensionId) \
-        --share-with $(devOrgName) \
-        --token $(pat)
-    displayName: 'Publish to Dev Azure DevOps Org'
+      echo "Bumping version..."
+      npx json -I -f vss-extension.json -e "this.version=this.version.replace(/(\d+)$/, x => +x+1)"
+      echo "New version is: $(cat vss-extension.json | grep version)"
+    displayName: "Auto bump version"
+
+  - script: npm run fbuild
+    displayName: "Build extension"
+
+  - script: tfx extension create --manifest-globs vss-extension.json --output-path ./output
+    displayName: "Package extension"
+
+  - script: tfx extension publish --manifest-globs vss-extension.json --publisher $(PUBLISHER_ID) --token $(AZURE_DEVOPS_PAT)
+    displayName: "Publish extension"
