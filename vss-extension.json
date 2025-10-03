@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "print-pdf-button",
   "publisher": "elcaInformatik",
-  "version": "3.0.0",
+  "version": "3.1.1",
   "name": "Print PDF React Panel",
   "description": "Adds a Print PDF button to a custom React panel in work items.",
   "targets": [{ "id": "Microsoft.VisualStudio.Services" }],
@@ -22,7 +22,11 @@
       "targets": ["ms.vss-work-web.work-item-form"],
       "properties": {
         "name": "Print PDF Section",
-        "uri": "src/index.html"
+        "uri": "src/index.html",
+        "height": 300,
+        "width": "100%",
+        "resizable": true,
+        "collapsible": true
       }
     }
   ],

@@ -63,18 +63,24 @@ export const PrintPdfPanel: React.FC = () => {
   };
 
   return (
-    <div style={{ 
-      padding: '16px',
-      fontFamily: 'Segoe UI, sans-serif'
+    <div className="pdf-panel-container" style={{ 
+      padding: '20px',
+      fontFamily: 'Segoe UI, sans-serif',
+      minHeight: '500px',
+      width: '100%',
+      maxWidth: '100%',
+      boxSizing: 'border-box',
+      display: 'flex',
+      flexDirection: 'column'
     }}>
-      <div style={{
-        marginBottom: '16px',
-        paddingBottom: '12px',
+      <div className="pdf-panel-header" style={{
+        marginBottom: '20px',
+        paddingBottom: '16px',
         borderBottom: '1px solid #edebe9'
       }}>
         <h3 style={{
-          margin: '0 0 8px 0',
-          fontSize: '16px',
+          margin: '0 0 10px 0',
+          fontSize: '18px',
           fontWeight: '600',
           color: '#323130'
         }}>
@@ -82,7 +88,7 @@ export const PrintPdfPanel: React.FC = () => {
         </h3>
         <p style={{
           margin: 0,
-          fontSize: '12px',
+          fontSize: '14px',
           color: '#605e5c',
           lineHeight: '1.4'
         }}>
@@ -105,26 +111,40 @@ export const PrintPdfPanel: React.FC = () => {
       />
 
       <div style={{ 
-        marginTop: '16px',
-        paddingTop: '12px',
+        marginTop: '20px',
+        paddingTop: '16px',
         borderTop: '1px solid #edebe9'
       }}>
         <button
+          className="pdf-export-button"
           onClick={handlePrint}
           disabled={isGenerating}
           style={{
             backgroundColor: isGenerating ? '#a19f9d' : '#0078d4',
             color: '#ffffff',
-            padding: '10px 20px',
+            padding: '12px 24px',
             border: 'none',
-            borderRadius: '2px',
+            borderRadius: '4px',
             cursor: isGenerating ? 'not-allowed' : 'pointer',
-            fontSize: '14px',
+            fontSize: '15px',
             fontWeight: '600',
-            minWidth: '120px',
+            minWidth: '140px',
+            width: '100%',
+            maxWidth: '300px',
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'center'
+            justifyContent: 'center',
+            transition: 'background-color 0.2s ease'
+          }}
+          onMouseEnter={(e) => {
+            if (!isGenerating) {
+              e.currentTarget.style.backgroundColor = '#106ebe';
+            }
+          }}
+          onMouseLeave={(e) => {
+            if (!isGenerating) {
+              e.currentTarget.style.backgroundColor = '#0078d4';
+            }
           }}
         >
           {isGenerating ? (
@@ -143,25 +163,27 @@ export const PrintPdfPanel: React.FC = () => {
 
       {/* Template preview/info section */}
       {selectedTemplate && (
-        <div style={{
-          marginTop: '16px',
-          padding: '12px',
+        <div className="pdf-template-preview" style={{
+          marginTop: '20px',
+          padding: '16px',
           backgroundColor: '#f8f8f8',
-          borderRadius: '4px',
-          border: '1px solid #edebe9'
+          borderRadius: '6px',
+          border: '1px solid #edebe9',
+          flex: 1,
+          minHeight: '120px'
         }}>
           <div style={{
-            fontSize: '12px',
+            fontSize: '14px',
             fontWeight: '600',
-            marginBottom: '6px',
+            marginBottom: '8px',
             color: '#323130'
           }}>
             {selectedTemplate.charAt(0).toUpperCase() + selectedTemplate.slice(1)} Template Preview:
           </div>
           <div style={{
-            fontSize: '11px',
+            fontSize: '13px',
             color: '#605e5c',
-            lineHeight: '1.4'
+            lineHeight: '1.5'
           }}>
             {selectedTemplate === PdfTemplateType.INTERNAL && (
               <>This template includes all work item details: title, state, assignment, priority, description, acceptance criteria, custom fields, comments, links, and attachments - ideal for internal documentation and comprehensive reviews.</>
@@ -180,6 +202,39 @@ export const PrintPdfPanel: React.FC = () => {
         @keyframes spin {
           from { transform: rotate(0deg); }
           to { transform: rotate(360deg); }
+        }
+        
+        @media (max-width: 768px) {
+          .pdf-panel-container {
+            padding: 16px !important;
+          }
+          
+          .pdf-panel-header h3 {
+            font-size: 16px !important;
+          }
+          
+          .pdf-panel-header p {
+            font-size: 12px !important;
+          }
+          
+          .pdf-export-button {
+            width: 100% !important;
+            max-width: none !important;
+          }
+          
+          .pdf-template-preview {
+            padding: 12px !important;
+          }
+        }
+        
+        @media (min-width: 1200px) {
+          .pdf-panel-container {
+            padding: 24px !important;
+          }
+          
+          .pdf-export-button {
+            max-width: 250px !important;
+          }
         }
       `}</style>
     </div>
