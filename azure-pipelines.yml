@@ -5,7 +5,7 @@ pool:
 
 variables:
   NODE_VERSION: '18.x'
-  PUBLISHER_ID: 'your-publisher-id'
+  PUBLISHER_ID: 'elcaInformatik'   # ✅ set to your real publisher id
 
 steps:
   - task: NodeTool@0
@@ -23,7 +23,8 @@ steps:
   - script: |
       echo "Bumping version..."
       npx json -I -f vss-extension.json -e "this.version=this.version.replace(/(\d+)$/, x => +x+1)"
-      echo "New version is: $(cat vss-extension.json | grep version)"
+      echo "New version is:"
+      cat vss-extension.json | grep version
     displayName: "Auto bump version"
 
   - script: npm run build
@@ -32,5 +33,9 @@ steps:
   - script: tfx extension create --manifest-globs vss-extension.json --output-path ./output
     displayName: "Package extension"
 
-  - script: tfx extension publish --manifest-globs vss-extension.json --publisher $(PUBLISHER_ID) --token $(AZURE_DEVOPS_PAT)
+  - script: >
+      tfx extension publish
+      --manifest-globs vss-extension.json
+      --publisher $(PUBLISHER_ID)
+      --token $(AZURE_DEVOPS_PAT)
     displayName: "Publish extension"
