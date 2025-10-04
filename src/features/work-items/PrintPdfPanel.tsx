@@ -156,7 +156,7 @@ export const PrintPdfPanel: React.FC = () => {
               Generating...
             </>
           ) : (
-            'Export PDF'
+            'Export Maris and shahid'
           )}
         </button>
       </div>
