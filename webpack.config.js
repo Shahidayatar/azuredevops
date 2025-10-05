@@ -2,7 +2,8 @@ const path = require("path");
 
 module.exports = {
   entry: {
-    "work-items": "./src/features/work-items/index.tsx"
+    "work-items": "./src/features/work-items/index.tsx",
+    "backlog": "./src/features/backlog/index.ts"
   },
   output: {
     filename: "[name].bundle.js",
