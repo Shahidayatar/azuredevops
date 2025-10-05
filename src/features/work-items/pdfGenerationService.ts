@@ -162,16 +162,15 @@ export class PdfGenerationService {
     y = this.drawTextBlock(doc, `Project: ${workItemData.projectName}`, x, y, width, pageHeight, bottomMargin);
     y += 4; // Add spacing after project name
 
-    // Render header fields
+    // Render header fields - now shows all fields, even empty ones
     doc.setFontSize(12);
     const headerFields = template.fields.filter(field => field.section === 'header');
     
     for (const field of headerFields) {
       if (field.fieldName !== 'System.Id') { // Skip ID since we already rendered it
-        const value = this.getFieldValue(workItemData, field);
-        if (value) {
-          y = this.drawTextBlock(doc, `${field.displayName}: ${value}`, x, y, width, pageHeight, bottomMargin);
-        }
+        const rawValue = this.getFieldValue(workItemData, field);
+        const formattedValue = this.formatFieldValue(rawValue, field.renderType);
+        y = this.drawTextBlock(doc, `${field.displayName}: ${formattedValue}`, x, y, width, pageHeight, bottomMargin);
       }
     }
     
@@ -193,9 +192,9 @@ export class PdfGenerationService {
     bottomMargin: number
   ): Promise<number> {
     
-    // Check if section has any content
-    const hasContent = fields.some(field => this.getFieldValue(workItemData, field));
-    if (!hasContent) return y;
+    // Always show sections that have configured fields
+    // This ensures fields appear even when empty (showing "(No value set)")
+    if (!fields || fields.length === 0) return y;
     
     // Section title
     doc.setFontSize(14);
@@ -207,28 +206,28 @@ export class PdfGenerationService {
     doc.setFontSize(12);
     doc.setFont("helvetica", "normal");
     
-    // Render each field in the section
+    // Render each field in the section - now shows all fields, even empty ones
     for (const field of fields) {
-      const value = this.getFieldValue(workItemData, field);
-      if (value) {
-        if (field.renderType === 'richText') {
-          // For rich text fields like Description, render with HTML processing
-          y = this.drawTextBlock(doc, `${field.displayName}:`, x, y, width, pageHeight, bottomMargin);
-          y += 2;
-          y = await this.renderRichText(doc, String(value), x, y, width, pageHeight, bottomMargin);
-        } else if (field.renderType === 'list') {
-          // For list fields like Tags
-          y = this.drawTextBlock(doc, `${field.displayName}: ${Array.isArray(value) ? value.join(', ') : value}`, x, y, width, pageHeight, bottomMargin);
-        } else if (field.renderType === 'date') {
-          // For date fields
-          const dateValue = value instanceof Date ? value.toLocaleDateString() : value;
-          y = this.drawTextBlock(doc, `${field.displayName}: ${dateValue}`, x, y, width, pageHeight, bottomMargin);
+      const rawValue = this.getFieldValue(workItemData, field);
+      
+      if (field.renderType === 'richText') {
+        // For rich text fields like Description, render with HTML processing
+        const formattedValue = this.formatFieldValue(rawValue, field.renderType);
+        y = this.drawTextBlock(doc, `${field.displayName}:`, x, y, width, pageHeight, bottomMargin);
+        y += 2;
+        if (rawValue && String(rawValue).trim()) {
+          // Only do rich text processing if there's actual content
+          y = await this.renderRichText(doc, String(rawValue), x, y, width, pageHeight, bottomMargin);
         } else {
-          // For simple text fields
-          y = this.drawTextBlock(doc, `${field.displayName}: ${value}`, x, y, width, pageHeight, bottomMargin);
+          // Show "(No value set)" for empty rich text fields
+          y = this.drawTextBlock(doc, formattedValue, x, y, width, pageHeight, bottomMargin);
         }
-        y += 1; // Add small spacing between fields
+      } else {
+        // For all other field types, format the value consistently
+        const formattedValue = this.formatFieldValue(rawValue, field.renderType);
+        y = this.drawTextBlock(doc, `${field.displayName}: ${formattedValue}`, x, y, width, pageHeight, bottomMargin);
       }
+      y += 1; // Add small spacing between fields
     }
     
     return y + 3; // Add spacing after section
@@ -537,9 +536,9 @@ export class PdfGenerationService {
   }
 
   /**
-   * Format custom field value for display
+   * Format field value for display in PDF (handles empty values)
    */
-  private static formatCustomFieldValue(value: any): string {
+  private static formatFieldValue(value: any, renderType?: string): string {
     if (value === null || value === undefined) {
       return '(No value set)';
     }
@@ -549,7 +548,7 @@ export class PdfGenerationService {
       return '(No value set)';
     }
     
-    // Handle arrays (multi-value fields)
+    // Handle arrays (multi-value fields like tags)
     if (Array.isArray(value)) {
       const filteredValues = value.map(v => String(v).trim()).filter(v => v);
       return filteredValues.length > 0 ? filteredValues.join(', ') : '(No value set)';
@@ -581,6 +580,14 @@ export class PdfGenerationService {
     // Default string conversion
     const stringValue = String(value).trim();
     return stringValue || '(No value set)';
+  }
+
+  /**
+   * Format custom field value for display
+   */
+  private static formatCustomFieldValue(value: any): string {
+    // Use the same logic as formatFieldValue for consistency
+    return this.formatFieldValue(value);
   }
 
   /**
