@@ -128,15 +128,42 @@ export class WorkItemsHubService {
    * Get available states for work items
    */
   static async getWorkItemStates(): Promise<string[]> {
-    // Common states across most process templates
-    return ['New', 'Active', 'Resolved', 'Closed', 'Removed', 'Done', 'To Do', 'Doing'];
+    try {
+      const { getClient } = await import("azure-devops-extension-api");
+      const { WorkItemTrackingRestClient } = await import("azure-devops-extension-api/WorkItemTracking");
+      
+      const client = getClient(WorkItemTrackingRestClient);
+      const projectContext = await this.getCurrentProjectContext();
+      
+      // Get work item types and their states
+      const workItemTypes = await client.getWorkItemTypes(projectContext.projectName);
+      const allStates = new Set<string>();
+      
+      for (const wit of workItemTypes) {
+        if (wit.states) {
+          wit.states.forEach(state => {
+            if (state.name) allStates.add(state.name);
+          });
+        }
+      }
+      
+      return Array.from(allStates).sort();
+      
+    } catch (error) {
+      console.error('Failed to fetch work item states:', error);
+      return ['New', 'Active', 'Resolved', 'Closed', 'Removed', 'Done', 'To Do', 'Doing'];
+    }
   }
+
+
   
   /**
    * Build WIQL query from filter
    */
   private static async buildWiqlQuery(filter: WorkItemsFilter, projectContext: { projectName: string; organizationName: string }): Promise<string> {
     const conditions: string[] = [];
+    
+    console.log('BuildWiqlQuery: Filter received:', filter);
     
     // Base condition to get work items from current project using actual project name
     conditions.push(`[System.TeamProject] = '${projectContext.projectName}'`);
@@ -157,6 +184,18 @@ export class WorkItemsHubService {
     if (filter.states && filter.states.length > 0) {
       const stateConditions = filter.states.map(state => `[System.State] = '${state.replace(/'/g, "''")}'`);
       conditions.push(`(${stateConditions.join(' OR ')})`);
+    }
+    
+    // Assigned to filter
+    if (filter.assignedTo && filter.assignedTo.length > 0) {
+      const assigneeConditions = filter.assignedTo.map(assignee => {
+        if (assignee === '[Unassigned]') {
+          return "[System.AssignedTo] = ''";
+        } else {
+          return `[System.AssignedTo] CONTAINS '${assignee.replace(/'/g, "''")}'`;
+        }
+      });
+      conditions.push(`(${assigneeConditions.join(' OR ')})`);
     }
     
     // Build the complete WHERE clause
@@ -233,6 +272,55 @@ export class WorkItemsHubService {
     return a < b ? -1 : 1;
   }
   
+  /**
+   * Get available assignees for the current project
+   */
+  static async getAvailableAssignees(): Promise<string[]> {
+    try {
+      // Simple approach: get assignees from the current work items
+      const result = await this.getWorkItems({ filter: {}, pageSize: 200 });
+      
+      const assigneeSet = new Set<string>();
+      assigneeSet.add('Unassigned'); // Always include unassigned option
+      
+      result.workItems.forEach(workItem => {
+        if (workItem.assignedTo) {
+          assigneeSet.add(workItem.assignedTo);
+        }
+      });
+      
+      return Array.from(assigneeSet).sort();
+      
+    } catch (error) {
+      console.error('Failed to fetch assignees:', error);
+      return ['Unassigned']; // Fallback
+    }
+  }
+
+  /**
+   * Get available states for the current project
+   */
+  static async getAvailableStates(): Promise<string[]> {
+    try {
+      // Simple approach: get states from the current work items
+      const result = await this.getWorkItems({ filter: {}, pageSize: 200 });
+      
+      const stateSet = new Set<string>();
+      
+      result.workItems.forEach(workItem => {
+        if (workItem.state) {
+          stateSet.add(workItem.state);
+        }
+      });
+      
+      return Array.from(stateSet).sort();
+      
+    } catch (error) {
+      console.error('Failed to fetch states:', error);
+      return ['New', 'Active', 'Resolved', 'Closed', 'Done', 'To Do']; // Fallback
+    }
+  }
+
   private static async getCurrentProjectContext(): Promise<{ projectName: string; organizationName: string }> {
     try {
       const { getCurrentProjectName, getOrganizationName } = await import('../../common/api');

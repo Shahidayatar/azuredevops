@@ -1,5 +1,40 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useState, useEffect } from 'react';
 import { WorkItemReference } from '../types';
+
+// Simple component to generate work item links
+const WorkItemLink: React.FC<{ workItemId: number; children?: React.ReactNode }> = ({ workItemId, children }) => {
+  const [workItemUrl, setWorkItemUrl] = useState(`#${workItemId}`);
+  
+  useEffect(() => {
+    // Get the current project context to build the correct URL
+    const getCurrentProjectContext = async () => {
+      try {
+        const { getCurrentProjectName, getOrganizationName } = await import('../../../common/api');
+        const projectName = await getCurrentProjectName();
+        const organizationName = await getOrganizationName();
+        const encodedProjectName = encodeURIComponent(projectName);
+        const url = `https://dev.azure.com/${organizationName}/${encodedProjectName}/_workitems/edit/${workItemId}/`;
+        setWorkItemUrl(url);
+      } catch (error) {
+        console.error('Failed to get project context for URL:', error);
+        // Fallback to a relative URL
+        setWorkItemUrl(`/_workitems/edit/${workItemId}`);
+      }
+    };
+    getCurrentProjectContext();
+  }, [workItemId]);
+  
+  return (
+    <a 
+      href={workItemUrl}
+      target="_blank" 
+      rel="noopener noreferrer"
+      className="work-item-link"
+    >
+      {children || workItemId}
+    </a>
+  );
+};
 
 interface WorkItemsGridProps {
   workItems: WorkItemReference[];
@@ -124,14 +159,7 @@ export const WorkItemsGrid: React.FC<WorkItemsGridProps> = ({
                 />
               </td>
               <td className="id-column">
-                <a 
-                  href={`/${workItem.id}`} 
-                  target="_blank" 
-                  rel="noopener noreferrer"
-                  className="work-item-link"
-                >
-                  {workItem.id}
-                </a>
+                <WorkItemLink workItemId={workItem.id} />
               </td>
               <td className="type-column">
                 <span className="work-item-type">
@@ -139,9 +167,11 @@ export const WorkItemsGrid: React.FC<WorkItemsGridProps> = ({
                 </span>
               </td>
               <td className="title-column">
-                <span className="work-item-title" title={workItem.title}>
-                  {workItem.title}
-                </span>
+                <WorkItemLink workItemId={workItem.id}>
+                  <span className="work-item-title" title={workItem.title}>
+                    {workItem.title}
+                  </span>
+                </WorkItemLink>
               </td>
               <td className="state-column">
                 <span 

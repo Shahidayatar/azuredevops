@@ -15,13 +15,26 @@ const styles = `
 
   /* Toolbar Styles */
   .work-items-toolbar {
+    background: white;
+    border-bottom: 1px solid #d0d7de;
+    padding: 0;
+  }
+
+  .toolbar-top {
     display: flex;
     justify-content: space-between;
     align-items: center;
     padding: 12px 16px;
-    background: white;
-    border-bottom: 1px solid #d0d7de;
     gap: 16px;
+  }
+
+  .toolbar-filters {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 8px 16px;
+    background: #f6f8fa;
+    border-top: 1px solid #d0d7de;
   }
 
   .toolbar-left {
@@ -116,6 +129,65 @@ const styles = `
     background: #1a7f37 !important;
   }
 
+  /* Filter Styles */
+  .filter-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .filter-group label {
+    font-size: 14px;
+    font-weight: 500;
+    color: #24292f;
+    white-space: nowrap;
+  }
+
+  .filter-select {
+    padding: 4px 8px;
+    border: 1px solid #d0d7de;
+    border-radius: 4px;
+    font-size: 14px;
+    min-width: 120px;
+    background: white;
+  }
+
+  .filter-select:focus {
+    outline: 2px solid #0969da;
+    border-color: #0969da;
+  }
+
+  .filter-select:disabled {
+    background: #f6f8fa;
+    color: #8c959f;
+    cursor: not-allowed;
+  }
+
+  .clear-filters-button {
+    padding: 4px 8px;
+    background: #dc3545;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .clear-filters-button:hover:not(:disabled) {
+    background: #c82333;
+  }
+
+  .clear-filters-button:disabled {
+    background: #8c959f;
+    cursor: not-allowed;
+  }
+
+  .filtered-indicator {
+    color: #0969da;
+    font-weight: 500;
+  }
+
   /* Grid Styles */
   .work-items-grid {
     flex: 1;
@@ -204,12 +276,19 @@ const styles = `
     font-size: 14px;
   }
 
-  .work-item-title {
+  .work-item-title-link {
     display: block;
     max-width: 300px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    color: #0969da;
+    text-decoration: none;
+    font-weight: 500;
+  }
+
+  .work-item-title-link:hover {
+    text-decoration: underline;
   }
 
   .state-badge {
