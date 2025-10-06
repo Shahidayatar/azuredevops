@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Work Items Export Hub</title>
+  <style>
+    body {
+      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", sans-serif;
+      margin: 0;
+      padding: 0;
+      background-color: #f6f8fa;
+    }
+    
+    .loading {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 200px;
+      font-size: 16px;
+      color: #666;
+    }
+    
+    .hub-container {
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    
+    .hub-header {
+      background: white;
+      border-bottom: 1px solid #d0d7de;
+      padding: 16px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    
+    .hub-title {
+      font-size: 20px;
+      font-weight: 600;
+      margin: 0;
+      color: #24292f;
+    }
+    
+    .hub-content {
+      flex: 1;
+      padding: 0;
+      overflow: hidden;
+    }
+    
+    .error-message {
+      background: #fff2f2;
+      border: 1px solid #fecaca;
+      color: #dc2626;
+      padding: 12px 16px;
+      margin: 16px 24px;
+      border-radius: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="hub-container">
+    <div class="hub-header">
+      <h1 class="hub-title">Work Items Export</h1>
+    </div>
+    <div class="hub-content">
+      <div id="app">
+        <div class="loading">Loading work items...</div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- Load the compiled React bundle -->
+  <script src="../dist/work-items-hub.bundle.js"></script>
+</body>
+</html>
