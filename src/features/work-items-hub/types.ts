@@ -45,6 +45,7 @@ export interface ExportOptions {
   templateType: 'internal' | 'external';
   selectedIds?: number[];
   exportAll?: boolean;
+  singlePdf?: boolean; // New option: true = combine into 1 PDF, false = separate PDFs
 }
 
 export interface ExportProgress {

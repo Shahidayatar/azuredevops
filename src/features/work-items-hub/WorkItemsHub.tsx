@@ -82,29 +82,43 @@ export const WorkItemsHub: React.FC<WorkItemsHubProps> = () => {
         return;
       }
       
-      // Use the existing BacklogExportService for actual export
+      // Use the BacklogExportService for actual export
       const { BacklogExportService } = await import('../backlog/backlogExportService');
       
       // Convert template type to PdfTemplateType
       const { PdfTemplateType } = await import('../work-items/types');
       const templateType = options.templateType === 'external' ? PdfTemplateType.EXTERNAL : PdfTemplateType.INTERNAL;
       
-      const result = await BacklogExportService.exportMultipleWorkItems(itemsToExport, templateType);
-      
-      setState(prev => ({ ...prev, exporting: false }));
-      
-      // Show results
-      if (result.success) {
-        const successCount = result.results.filter(r => r.success).length;
-        const failureCount = result.results.filter(r => !r.success).length;
+      if (options.singlePdf) {
+        // Export selected items to a single combined PDF
+        const result = await BacklogExportService.exportSelectedWorkItems(itemsToExport, templateType);
         
-        if (failureCount === 0) {
-          alert(`✅ Successfully exported ${successCount} work item${successCount > 1 ? 's' : ''} to PDF!`);
+        setState(prev => ({ ...prev, exporting: false }));
+        
+        if (result.success) {
+          alert(`✅ Successfully exported ${result.itemCount} work items to single PDF: ${result.fileName}`);
         } else {
-          alert(`Export completed:\n✅ ${successCount} successful\n❌ ${failureCount} failed\n\nCheck console for details.`);
+          alert(`❌ Export to single PDF failed: ${result.error}`);
         }
       } else {
-        alert('❌ Export failed. Check console for details.');
+        // Export selected items to separate PDFs (existing functionality)
+        const result = await BacklogExportService.exportMultipleWorkItems(itemsToExport, templateType);
+        
+        setState(prev => ({ ...prev, exporting: false }));
+        
+        // Show results
+        if (result.success) {
+          const successCount = result.results.filter(r => r.success).length;
+          const failureCount = result.results.filter(r => !r.success).length;
+          
+          if (failureCount === 0) {
+            alert(`✅ Successfully exported ${successCount} work item${successCount > 1 ? 's' : ''} to separate PDFs!`);
+          } else {
+            alert(`Export completed:\n✅ ${successCount} successful\n❌ ${failureCount} failed\n\nCheck console for details.`);
+          }
+        } else {
+          alert('❌ Export failed. Check console for details.');
+        }
       }
       
     } catch (error) {

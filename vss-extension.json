@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "print-pdf-button",
   "publisher": "elcaInformatik",
-  "version": "3.9.6",
+  "version": "3.9.11",
   "name": "Print PDF React Panel",
   "description": "Adds a Print PDF button to a custom React panel in work items.",
   "targets": [
@@ -66,6 +66,20 @@
       }
     },
     {
+      "id": "exportSelectedToPdfAction",
+      "type": "ms.vss-web.action",
+      "targets": [
+        "ms.vss-work-web.work-item-context-menu"
+      ],
+      "properties": {
+        "text": "Export Selected to PDF",
+        "title": "Export all selected work items to a single PDF",
+        "icon": "bowtie-icon bowtie-print",
+        "group": "contributed",
+        "uri": "src/backlog-selected.html"
+      }
+    },
+    {
       "id": "workItemsExportHub",
       "type": "ms.vss-web.hub",
       "targets": [
@@ -91,6 +105,10 @@
     },
     {
       "path": "src/backlog-with-children.html",
+      "addressable": true
+    },
+    {
+      "path": "src/backlog-selected.html",
       "addressable": true
     },
     {

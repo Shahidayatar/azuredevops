@@ -26,19 +26,23 @@ export const WorkItemsToolbar: React.FC<WorkItemsToolbarProps> = ({
   const [searchText, setSearchText] = useState(filter.searchText || '');
   const [availableAssignees, setAvailableAssignees] = useState<string[]>([]);
   const [availableStates, setAvailableStates] = useState<string[]>([]);
+  const [availableWorkItemTypes, setAvailableWorkItemTypes] = useState<string[]>([]);
   const [selectedAssignees, setSelectedAssignees] = useState<string[]>(filter.assignedTo || []);
   const [selectedStates, setSelectedStates] = useState<string[]>(filter.states || []);
+  const [selectedWorkItemTypes, setSelectedWorkItemTypes] = useState<string[]>(filter.workItemTypes || []);
 
   // Load available filter options
   useEffect(() => {
     const loadFilterOptions = async () => {
       try {
-        const [assignees, states] = await Promise.all([
+        const [assignees, states, workItemTypes] = await Promise.all([
           WorkItemsHubService.getAvailableAssignees(),
-          WorkItemsHubService.getWorkItemStates()
+          WorkItemsHubService.getWorkItemStates(),
+          WorkItemsHubService.getWorkItemTypes()
         ]);
         setAvailableAssignees(assignees);
         setAvailableStates(states);
+        setAvailableWorkItemTypes(workItemTypes);
       } catch (error) {
         console.error('Failed to load filter options:', error);
       }
@@ -47,14 +51,22 @@ export const WorkItemsToolbar: React.FC<WorkItemsToolbarProps> = ({
     loadFilterOptions();
   }, []);
 
+  // Real-time search - trigger search after user stops typing
+  useEffect(() => {
+    const timeoutId = setTimeout(() => {
+      if (searchText !== filter.searchText) {
+        onFilterChange({ ...filter, searchText });
+      }
+    }, 500); // 500ms debounce
+
+    return () => clearTimeout(timeoutId);
+  }, [searchText, filter, onFilterChange]);
+
   const handleSearchChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     setSearchText(e.target.value);
   }, []);
 
-  const handleSearchSubmit = useCallback((e: React.FormEvent) => {
-    e.preventDefault();
-    onFilterChange({ ...filter, searchText });
-  }, [filter, searchText, onFilterChange]);
+
 
   const handleAssigneeChange = useCallback((e: React.ChangeEvent<HTMLSelectElement>) => {
     const value = e.target.value;
@@ -70,52 +82,54 @@ export const WorkItemsToolbar: React.FC<WorkItemsToolbarProps> = ({
     onFilterChange({ ...filter, states: newStates });
   }, [filter, onFilterChange]);
 
+  const handleWorkItemTypeChange = useCallback((e: React.ChangeEvent<HTMLSelectElement>) => {
+    const value = e.target.value;
+    const newWorkItemTypes = value === '' ? [] : [value];
+    setSelectedWorkItemTypes(newWorkItemTypes);
+    onFilterChange({ ...filter, workItemTypes: newWorkItemTypes });
+  }, [filter, onFilterChange]);
+
   const handleClearFilters = useCallback(() => {
     setSearchText('');
     setSelectedAssignees([]);
     setSelectedStates([]);
+    setSelectedWorkItemTypes([]);
     onFilterChange({});
   }, [onFilterChange]);
 
-  const handleExportSelected = useCallback(() => {
+  const handleExportSelectedSeparate = useCallback(() => {
     if (selectedCount === 0) {
       alert('Please select work items to export');
       return;
     }
-    onExport({ templateType: 'internal' });
+    onExport({ templateType: 'internal', singlePdf: false });
   }, [selectedCount, onExport]);
 
-  const handleExportAll = useCallback(() => {
-    if (totalCount === 0) {
-      alert('No work items to export');
+  const handleExportSelectedSingle = useCallback(() => {
+    if (selectedCount === 0) {
+      alert('Please select work items to export');
       return;
     }
-    if (totalCount > 50) {
-      const confirmed = confirm(`This will export ${totalCount} work items. This may take a while. Continue?`);
-      if (!confirmed) return;
-    }
-    onExport({ templateType: 'internal', exportAll: true });
-  }, [totalCount, onExport]);
+    onExport({ templateType: 'internal', singlePdf: true });
+  }, [selectedCount, onExport]);
 
-  const hasActiveFilters = searchText || selectedAssignees.length > 0 || selectedStates.length > 0;
+  const hasActiveFilters = searchText || selectedAssignees.length > 0 || selectedStates.length > 0 || selectedWorkItemTypes.length > 0;
 
   return (
     <div className="work-items-toolbar">
       <div className="toolbar-top">
         <div className="toolbar-left">
-          <form onSubmit={handleSearchSubmit} className="search-form">
+          <div className="search-form">
             <input
               type="text"
-              placeholder="Search work items..."
+              placeholder="Search work items... (real-time)"
               value={searchText}
               onChange={handleSearchChange}
               className="search-input"
               disabled={loading}
             />
-            <button type="submit" disabled={loading} className="search-button">
-              🔍
-            </button>
-          </form>
+            <span className="search-icon">🔍</span>
+          </div>
           
           <div className="filter-info">
             {loading ? (
@@ -141,26 +155,44 @@ export const WorkItemsToolbar: React.FC<WorkItemsToolbarProps> = ({
           </button>
           
           <button
-            onClick={handleExportSelected}
+            onClick={handleExportSelectedSeparate}
             disabled={loading || exporting || selectedCount === 0}
             className="toolbar-button export-button"
-            title={`Export ${selectedCount} selected work item${selectedCount !== 1 ? 's' : ''} to PDF`}
+            title={`Export ${selectedCount} selected work item${selectedCount !== 1 ? 's' : ''} to separate PDFs`}
           >
-            📄 Export Selected ({selectedCount})
+            📄 Export Selected (Separate) ({selectedCount})
           </button>
           
           <button
-            onClick={handleExportAll}
-            disabled={loading || exporting || totalCount === 0}
-            className="toolbar-button export-all-button"
-            title={`Export all ${totalCount} work items to PDF`}
+            onClick={handleExportSelectedSingle}
+            disabled={loading || exporting || selectedCount === 0}
+            className="toolbar-button export-single-button"
+            title={`Export ${selectedCount} selected work item${selectedCount !== 1 ? 's' : ''} to single PDF`}
           >
-            📄 Export All ({totalCount})
+            📄 Export Selected (Single) ({selectedCount})
           </button>
         </div>
       </div>
 
       <div className="toolbar-filters">
+        <div className="filter-group">
+          <label htmlFor="type-filter">Type:</label>
+          <select
+            id="type-filter"
+            value={selectedWorkItemTypes[0] || ''}
+            onChange={handleWorkItemTypeChange}
+            disabled={loading}
+            className="filter-select"
+          >
+            <option value="">[Any]</option>
+            {availableWorkItemTypes.map(type => (
+              <option key={type} value={type}>
+                {type}
+              </option>
+            ))}
+          </select>
+        </div>
+
         <div className="filter-group">
           <label htmlFor="assignee-filter">Assigned To:</label>
           <select

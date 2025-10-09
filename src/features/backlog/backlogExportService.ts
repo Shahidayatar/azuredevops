@@ -28,6 +28,10 @@ export class BacklogExportService {
       await SDK.register(contributionId, {
         execute: this.handleExportWithChildrenToPdf.bind(this)
       });
+    } else if (contributionId.endsWith('exportSelectedToPdfAction')) {
+      await SDK.register(contributionId, {
+        execute: this.handleExportSelectedToPdf.bind(this)
+      });
     } else {
       // Default to single work item export (existing functionality)
       await SDK.register(contributionId, {
@@ -73,6 +77,55 @@ export class BacklogExportService {
       // Show error to user
       const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred during export with children';
       alert(`Export with children failed: ${errorMessage}`);
+    }
+  }
+
+  /**
+   * Export handler for exporting multiple selected work items
+   */
+  private static async handleExportSelectedToPdf(actionContext: any): Promise<void> {
+    try {
+      console.log('Export selected to PDF action triggered', actionContext);
+      
+      // Extract multiple work item IDs from context
+      const selectedWorkItemIds = this.extractSelectedWorkItemIds(actionContext);
+      
+      if (!selectedWorkItemIds || selectedWorkItemIds.length === 0) {
+        throw new Error('No work items selected for export');
+      }
+
+      if (selectedWorkItemIds.length === 1) {
+        // If only one item selected, treat as single export
+        const result = await this.exportSingleWorkItem(selectedWorkItemIds[0], PdfTemplateType.INTERNAL);
+        
+        if (result.success) {
+          console.log(`Successfully exported single work item to ${result.fileName}`);
+          alert(`Successfully exported work item to PDF: ${result.fileName}`);
+        } else {
+          throw new Error(result.error || 'Export failed');
+        }
+        return;
+      }
+
+      // Show loading indicator
+      console.log(`Exporting ${selectedWorkItemIds.length} selected work items...`);
+      
+      // Export all selected work items to a single PDF using internal template
+      const result = await this.exportSelectedWorkItems(selectedWorkItemIds, PdfTemplateType.INTERNAL);
+      
+      if (result.success) {
+        console.log(`Successfully exported ${selectedWorkItemIds.length} work items to ${result.fileName}`);
+        alert(`Successfully exported ${selectedWorkItemIds.length} work items to PDF: ${result.fileName}`);
+      } else {
+        throw new Error(result.error || 'Export selected items failed');
+      }
+      
+    } catch (error) {
+      console.error('Failed to export selected work items to PDF:', error);
+      
+      // Show error to user
+      const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred during selected items export';
+      alert(`Export selected items failed: ${errorMessage}`);
     }
   }
 
@@ -415,6 +468,200 @@ export class BacklogExportService {
         organizationName: 'unknown'
       };
     }
+  }
+
+  /**
+   * Extract work item IDs from action context when multiple items are selected
+   */
+  private static extractSelectedWorkItemIds(actionContext: any): number[] | null {
+    try {
+      let workItemIds: number[] = [];
+      
+      // Method 1: Multiple work item IDs directly in context
+      if (actionContext.workItemIds && Array.isArray(actionContext.workItemIds)) {
+        workItemIds = actionContext.workItemIds.map((id: any) => Number(id)).filter((id: number) => id > 0);
+      }
+      // Method 2: From rows selection (common in grid views)
+      else if (actionContext.rows && Array.isArray(actionContext.rows)) {
+        workItemIds = actionContext.rows.map((row: any) => Number(row.id)).filter((id: number) => id > 0);
+      }
+      // Method 3: From workItems array
+      else if (actionContext.workItems && Array.isArray(actionContext.workItems)) {
+        workItemIds = actionContext.workItems.map((wi: any) => Number(wi.id)).filter((id: number) => id > 0);
+      }
+      // Method 4: From ids array
+      else if (actionContext.ids && Array.isArray(actionContext.ids)) {
+        workItemIds = actionContext.ids.map((id: any) => Number(id)).filter((id: number) => id > 0);
+      }
+      // Method 5: Single work item ID (fallback)
+      else if (actionContext.id || actionContext.workItemId) {
+        const singleId = Number(actionContext.id || actionContext.workItemId);
+        if (singleId > 0) {
+          workItemIds = [singleId];
+        }
+      }
+      
+      console.log('Extracted work item IDs from context:', workItemIds);
+      return workItemIds.length > 0 ? workItemIds : null;
+      
+    } catch (error) {
+      console.error('Failed to extract selected work item IDs from context:', error);
+      return null;
+    }
+  }
+
+  /**
+   * Export multiple selected work items to a single PDF
+   */
+  static async exportSelectedWorkItems(
+    workItemIds: number[],
+    templateType: PdfTemplateType = PdfTemplateType.INTERNAL
+  ): Promise<{ success: boolean; fileName: string; error?: string; itemCount: number }> {
+    
+    try {
+      console.log(`Starting export of ${workItemIds.length} selected work items...`);
+      
+      // Get all selected work items data
+      const allWorkItemsData = [];
+      
+      for (const workItemId of workItemIds) {
+        try {
+          const workItemData = await this.getWorkItemDataById(workItemId, templateType);
+          allWorkItemsData.push(workItemData);
+        } catch (error) {
+          console.warn(`Failed to fetch data for work item #${workItemId}, skipping:`, error);
+          // Continue with other work items even if one fails
+        }
+      }
+      
+      if (allWorkItemsData.length === 0) {
+        throw new Error('No work item data could be retrieved for selected items');
+      }
+      
+      // Generate combined PDF using the existing method (same as parent-children export)
+      await this.generateSelectedWorkItemsPdf(allWorkItemsData, templateType);
+      
+      // Construct filename based on first work item and selection count
+      const firstWorkItem = allWorkItemsData[0];
+      const sanitizedTitle = `Selected_${allWorkItemsData.length}_Items`;
+      const fileName = `${firstWorkItem.projectName}_${sanitizedTitle}.pdf`;
+      
+      return {
+        success: true,
+        fileName: fileName,
+        itemCount: allWorkItemsData.length
+      };
+      
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error during selected items export';
+      console.error('Failed to export selected work items:', error);
+      
+      return {
+        success: false,
+        fileName: '',
+        error: errorMessage,
+        itemCount: 0
+      };
+    }
+  }
+
+  /**
+   * Generate a PDF document containing multiple selected work items
+   * Uses the same approach as the combined PDF for parent-children
+   */
+  private static async generateSelectedWorkItemsPdf(
+    workItemsData: any[], 
+    templateType: PdfTemplateType
+  ): Promise<void> {
+    
+    // Import required services
+    const { PdfGenerationService } = await import('../work-items/pdfGenerationService');
+    const { FieldConfigurationService } = await import('../work-items/fieldConfigurationService');
+    const { jsPDF } = await import('jspdf');
+    const { generatePdfFilename } = await import('../../common/utils');
+    
+    // Get template configuration
+    const templateConfig = FieldConfigurationService.getTemplateConfig(templateType);
+    
+    // Create ONE PDF document for all work items
+    const doc = new jsPDF({ 
+      unit: "mm", 
+      format: "a4", 
+      orientation: "portrait" 
+    });
+    
+    const margin = { top: 20, right: 20, bottom: 20, left: 20 };
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const contentWidth = pageWidth - margin.left - margin.right;
+    
+    // Remove the default first page
+    doc.deletePage(1);
+    
+    // Render each selected work item using existing rendering methods
+    for (let i = 0; i < workItemsData.length; i++) {
+      const workItemData = workItemsData[i];
+      
+      // Add a new page for each work item
+      doc.addPage();
+      
+      // Add a small header to indicate this is part of a selected group
+      doc.setFontSize(10);
+      doc.setTextColor(150, 150, 150);
+      const headerText = `SELECTED WORK ITEM (${i + 1} of ${workItemsData.length})`;
+      doc.text(headerText, margin.left, margin.top - 8);
+      doc.setTextColor(0, 0, 0); // Reset color
+      
+      // Use the existing rendering methods from PdfGenerationService
+      let cursorY = margin.top;
+      
+      // Call the same rendering methods that generatePdf() uses
+      cursorY = await (PdfGenerationService as any).renderHeader(doc, workItemData, templateConfig, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+      
+      // Render fields by section using existing methods
+      const fieldsBySection = (PdfGenerationService as any).groupFieldsBySection(templateConfig.fields);
+      
+      // Render metadata section
+      if (fieldsBySection.has('metadata')) {
+        cursorY = await (PdfGenerationService as any).renderSection(doc, 'Metadata', fieldsBySection.get('metadata'), workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+      }
+      
+      // Render content section
+      if (fieldsBySection.has('content')) {
+        cursorY = await (PdfGenerationService as any).renderSection(doc, 'Content', fieldsBySection.get('content'), workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+      }
+      
+      // Render relations section (links) if enabled
+      if (templateConfig.includeLinks && workItemData.links && Object.keys(workItemData.links).length > 0) {
+        cursorY = await (PdfGenerationService as any).renderRelationsSection(doc, workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+      }
+      
+      // Render comments section if enabled
+      if (templateConfig.includeComments && workItemData.comments && workItemData.comments.length > 0) {
+        cursorY = await (PdfGenerationService as any).renderCommentsSection(doc, workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+      }
+      
+      // Render attachments section if enabled
+      if (templateConfig.includeAttachments && workItemData.attachments && workItemData.attachments.length > 0) {
+        cursorY = await (PdfGenerationService as any).renderAttachmentsSection(doc, workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+      }
+      
+      // Render custom fields section
+      if (workItemData.customFields && Object.keys(workItemData.customFields).length > 0) {
+        cursorY = await (PdfGenerationService as any).renderCustomFieldsSectionDirect(doc, workItemData.customFields, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+      }
+    }
+    
+    // Generate filename based on first work item
+    const firstWorkItem = workItemsData[0];
+    const fileName = generatePdfFilename(
+      firstWorkItem.projectName, 
+      0, // Use 0 as placeholder for ID since this is multi-item export
+      `Selected_${workItemsData.length}_Items`
+    );
+    
+    // Save the single combined PDF
+    doc.save(fileName);
   }
 
   // Future methods for multi-export functionality
