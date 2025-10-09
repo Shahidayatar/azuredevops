@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { PdfTemplateType } from './types';
 import { FieldConfigurationService } from './fieldConfigurationService';
-import { getAvailableCustomFields } from '../../common/api';
+import { getAvailableCustomFields, getWorkItemFields } from '../../common/api';
 import type { WorkItemField } from 'azure-devops-extension-api/WorkItemTracking';
 
 interface TemplateSelectorProps {
@@ -173,6 +173,7 @@ export const CustomFieldSelector: React.FC<CustomFieldSelectorProps> = ({
 }) => {
   const [availableCustomFields, setAvailableCustomFields] = useState<WorkItemField[]>([]);
   const [isLoadingCustomFields, setIsLoadingCustomFields] = useState(false);
+  const [currentWorkItemType, setCurrentWorkItemType] = useState<string>('');
 
   useEffect(() => {
     if (templateType === PdfTemplateType.CUSTOM) {
@@ -183,7 +184,14 @@ export const CustomFieldSelector: React.FC<CustomFieldSelectorProps> = ({
   const loadAvailableCustomFields = async () => {
     try {
       setIsLoadingCustomFields(true);
-      const fields = await getAvailableCustomFields();
+      
+      // First, get the current work item type
+      const workItemTypeField = await getWorkItemFields(['System.WorkItemType']);
+      const workItemType = workItemTypeField['System.WorkItemType'] as string;
+      setCurrentWorkItemType(workItemType);
+      
+      // Get custom fields only for the current work item type
+      const fields = await getAvailableCustomFields(workItemType);
       setAvailableCustomFields(fields);
     } catch (error) {
       console.error('Failed to load available custom fields:', error);
@@ -358,7 +366,7 @@ export const CustomFieldSelector: React.FC<CustomFieldSelectorProps> = ({
             fontStyle: 'italic',
             padding: '8px 0'
           }}>
-            No custom fields found for this work item type.
+            No custom fields found for this work item type{currentWorkItemType && ` (${currentWorkItemType})`}.
           </div>
         )}
         
@@ -368,7 +376,7 @@ export const CustomFieldSelector: React.FC<CustomFieldSelectorProps> = ({
             color: '#a19f9d', 
             fontStyle: 'italic'
           }}>
-            Select which custom fields to include in your PDF.
+            Select which custom fields to include in your PDF{currentWorkItemType && ` for ${currentWorkItemType}`}.
           </div>
         )}
       </div>

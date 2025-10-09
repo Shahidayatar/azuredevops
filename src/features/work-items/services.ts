@@ -37,7 +37,8 @@ export class WorkItemService {
     const allFields = await getAllWorkItemFieldValues();
     const templateFields = await workItemFormService.getFieldValues(fieldNames);
     
-    // Get custom fields
+    // Get custom fields for this specific work item type
+    const workItemType = String(allFields[INTERNAL_TEMPLATE_FIELDS.WORK_ITEM_TYPE] || '');
     const customFields = await getCustomFields();
     
     // Get project and organization info
