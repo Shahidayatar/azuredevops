@@ -127,18 +127,32 @@ export class PdfGenerationService {
   ): Promise<number> {
     
     doc.setFontSize(18);
-    
-    // Format header as "#[id]: [title]"
-    const headerText = `#${workItemData.id}: ${workItemData.title}`;
+    doc.setFont("helvetica", "bold");
     
     // Make work item ID clickable for all templates
     const idText = `#${workItemData.id}`;
     const idTextWidth = doc.getTextWidth(idText);
-    const colonText = `: ${workItemData.title}`;
+    const colonAndSpace = `: `;
+    const colonSpaceWidth = doc.getTextWidth(colonAndSpace);
     
     // Construct the Azure DevOps work item URL
     const encodedProjectName = encodeURIComponent(workItemData.projectName);
     const workItemUrl = `https://dev.azure.com/${workItemData.organizationName}/${encodedProjectName}/_workitems/edit/${workItemData.id}/`;
+    
+    // Calculate available width for title after ID and colon
+    const titleStartX = x + idTextWidth + colonSpaceWidth;
+    const availableTitleWidth = width - idTextWidth - colonSpaceWidth;
+    
+    // Split title into lines that fit the available width
+    const titleLines = doc.splitTextToSize(workItemData.title, availableTitleWidth);
+    const totalHeaderHeight = titleLines.length * 8; // 8mm per line for 18pt font
+    
+    // Draw yellow background for the entire header (ID + title)
+    doc.setFillColor(255, 255, 0); // Yellow background
+    doc.rect(x - 2, y - 6, width + 4, totalHeaderHeight + 4, 'F');
+    
+    // Reset text color to black for visibility on yellow background
+    doc.setTextColor(0, 0, 0);
     
     // Add the ID part with a link
     doc.textWithLink(idText, x, y, { url: workItemUrl });
@@ -151,27 +165,51 @@ export class PdfGenerationService {
       doc.setDrawColor(0, 0, 0);
     }
     
-    // Add the rest of the text (colon and title) without link
-    doc.text(colonText, x + idTextWidth, y);
+    // Add colon and space
+    doc.text(colonAndSpace, x + idTextWidth, y);
     
-    y += 8;
+    // Add title lines with proper wrapping
+    let currentY = y;
+    for (let i = 0; i < titleLines.length; i++) {
+      if (i === 0) {
+        // First line continues on the same line as the ID
+        doc.text(titleLines[i], titleStartX, currentY);
+      } else {
+        // Subsequent lines start from the left margin with proper indentation
+        currentY += 8; // Move to next line
+        doc.text(titleLines[i], titleStartX, currentY);
+      }
+    }
+    
+    y = currentY + 10; // Add spacing after title
 
-    // Add project name
+    // Add project name with yellow background
     doc.setFontSize(14);
     doc.setFont("helvetica", "normal");
-    y = this.drawTextBlock(doc, `Project: ${workItemData.projectName}`, x, y, width, pageHeight, bottomMargin);
-    y += 4; // Add spacing after project name
+    const projectText = `Project: ${workItemData.projectName}`;
+    const projectTextHeight = 6; // Approximate height for 14pt font
+    
+    // Draw yellow background for project name
+    doc.setFillColor(255, 255, 0); // Yellow background
+    doc.rect(x - 2, y - 4, width + 4, projectTextHeight + 2, 'F');
+    
+    // Draw project text
+    doc.setTextColor(0, 0, 0);
+    y = this.drawTextBlock(doc, projectText, x, y, width, pageHeight, bottomMargin);
+    y += 6; // Add spacing after project name
 
-    // Render header fields - now shows all fields, even empty ones
+    // Render header fields - now shows all fields, even empty ones (but skip title since it's in header)
     doc.setFontSize(12);
-    const headerFields = template.fields.filter(field => field.section === 'header');
+    const headerFields = template.fields.filter(field => 
+      field.section === 'header' && 
+      field.fieldName !== 'System.Id' && 
+      field.fieldName !== 'System.Title' // Skip both ID and Title
+    );
     
     for (const field of headerFields) {
-      if (field.fieldName !== 'System.Id') { // Skip ID since we already rendered it
-        const rawValue = this.getFieldValue(workItemData, field);
-        const formattedValue = this.formatFieldValue(rawValue, field.renderType);
-        y = this.drawTextBlock(doc, `${field.displayName}: ${formattedValue}`, x, y, width, pageHeight, bottomMargin);
-      }
+      const rawValue = this.getFieldValue(workItemData, field);
+      const formattedValue = this.formatFieldValue(rawValue, field.renderType);
+      y = this.drawTextBlock(doc, `${field.displayName}: ${formattedValue}`, x, y, width, pageHeight, bottomMargin);
     }
     
     return y + 4; // Add some spacing after header

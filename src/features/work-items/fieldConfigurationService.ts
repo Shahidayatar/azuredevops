@@ -42,14 +42,7 @@ export class FieldConfigurationService {
         section: 'header',
         renderType: 'link'
       },
-      {
-        fieldName: INTERNAL_TEMPLATE_FIELDS.TITLE,
-        displayName: 'Title',
-        isRequired: true,
-        order: 2,
-        section: 'header',
-        renderType: 'text'
-      },
+
       {
         fieldName: INTERNAL_TEMPLATE_FIELDS.STATE,
         displayName: 'State',
@@ -186,14 +179,7 @@ export class FieldConfigurationService {
         section: 'header',
         renderType: 'text' // No link for external
       },
-      {
-        fieldName: EXTERNAL_TEMPLATE_FIELDS.TITLE,
-        displayName: 'Title',
-        isRequired: true,
-        order: 2,
-        section: 'header',
-        renderType: 'text'
-      },
+
       {
         fieldName: EXTERNAL_TEMPLATE_FIELDS.STATE,
         displayName: 'State',
@@ -239,8 +225,7 @@ export class FieldConfigurationService {
     const internalConfig = this.getInternalTemplateConfig();
     const customFields = internalConfig.fields.map(field => ({
       ...field,
-      isRequired: field.fieldName === INTERNAL_TEMPLATE_FIELDS.WORK_ITEM_ID || 
-                   field.fieldName === INTERNAL_TEMPLATE_FIELDS.TITLE // Only ID and Title are required
+      isRequired: field.fieldName === INTERNAL_TEMPLATE_FIELDS.WORK_ITEM_ID // Only ID is required, title is in header
     }));
 
     return {
