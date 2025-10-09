@@ -583,11 +583,87 @@ export class PdfGenerationService {
   }
 
   /**
+   * Determine if a custom field contains rich text content (HTML)
+   * This helps decide whether to render with rich text processing or as plain text
+   */
+  private static isRichTextContent(value: any, fieldType?: string): boolean {
+    if (!value) return false;
+    
+    const stringValue = String(value).trim();
+    if (!stringValue) return false;
+    
+    // Check field type first - Azure DevOps HTML fields typically have type 'html'
+    if (fieldType && (fieldType.toLowerCase() === 'html' || fieldType.toLowerCase().includes('html'))) {
+      return true;
+    }
+    
+    // Check for HTML tags in the content
+    const htmlTagPattern = /<[^>]+>/;
+    if (htmlTagPattern.test(stringValue)) {
+      return true;
+    }
+    
+    // Check for common rich text indicators
+    const richTextIndicators = [
+      '&lt;', '&gt;', '&amp;', // HTML entities
+      '<div', '<p', '<span', '<br', '<img', // Common HTML tags
+      '<strong', '<em', '<b>', '<i>', // Text formatting
+      '<ul', '<ol', '<li', // Lists
+      '<a href', // Links
+      'style=', 'class=' // CSS styling
+    ];
+    
+    return richTextIndicators.some(indicator => 
+      stringValue.toLowerCase().includes(indicator.toLowerCase())
+    );
+  }
+
+  /**
    * Format custom field value for display
+   * Now properly handles empty text boxes and custom fields
    */
   private static formatCustomFieldValue(value: any): string {
-    // Use the same logic as formatFieldValue for consistency
-    return this.formatFieldValue(value);
+    if (value === null || value === undefined) {
+      return '(No value set)';
+    }
+    
+    // Handle empty strings for text boxes - show them as empty instead of "(No value set)"
+    if (value === '') {
+      return ''; // Show empty text boxes as blank rather than "(No value set)"
+    }
+    
+    // Handle arrays (multi-value fields like tags)
+    if (Array.isArray(value)) {
+      const filteredValues = value.map(v => String(v).trim()).filter(v => v);
+      return filteredValues.length > 0 ? filteredValues.join(', ') : '';
+    }
+    
+    // Handle objects (user fields, etc.)
+    if (typeof value === 'object') {
+      if (value.displayName) {
+        return String(value.displayName).trim() || '';
+      }
+      if (value.name) {
+        return String(value.name).trim() || '';
+      }
+      // For other objects, try to stringify meaningfully
+      const stringValue = String(value).trim();
+      return stringValue && stringValue !== '[object Object]' ? stringValue : '';
+    }
+    
+    // Handle dates
+    if (value instanceof Date) {
+      return value.toLocaleDateString();
+    }
+    
+    // Handle boolean values
+    if (typeof value === 'boolean') {
+      return value ? 'Yes' : 'No';
+    }
+    
+    // Default string conversion
+    const stringValue = String(value).trim();
+    return stringValue;
   }
 
   /**
@@ -637,10 +713,24 @@ export class PdfGenerationService {
         ? fieldData.value 
         : fieldData;
       
-      const formattedValue = this.formatCustomFieldValue(actualValue);
+      // Get field type to determine rendering approach
+      const fieldType = (typeof fieldData === 'object' && fieldData.fieldType) 
+        ? fieldData.fieldType 
+        : 'string';
       
-      // Always show custom fields, even if empty
-      y = this.drawTextBlock(doc, `${displayName}: ${formattedValue}`, x, y, width, pageHeight, bottomMargin);
+      // Check if this is a rich text field (HTML content) by looking for HTML tags or field type
+      const isRichTextField = this.isRichTextContent(actualValue, fieldType);
+      
+      if (isRichTextField && actualValue && String(actualValue).trim()) {
+        // Render as rich text (like Description field) with full HTML processing
+        y = this.drawTextBlock(doc, `${displayName}:`, x, y, width, pageHeight, bottomMargin);
+        y += 2;
+        y = await this.renderRichText(doc, String(actualValue), x, y, width, pageHeight, bottomMargin);
+      } else {
+        // Render as simple text
+        const formattedValue = this.formatCustomFieldValue(actualValue);
+        y = this.drawTextBlock(doc, `${displayName}: ${formattedValue}`, x, y, width, pageHeight, bottomMargin);
+      }
       y += 1; // Add small spacing between fields
     }
     

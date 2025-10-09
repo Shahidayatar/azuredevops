@@ -213,9 +213,7 @@ export class BacklogExportService {
       const projectContext = await this.getCurrentProjectContext();
       
       // Transform REST API response to our expected format
-      const workItemData = this.transformWorkItemData(workItem, projectContext);
-      
-      return workItemData;
+      const workItemData = await this.transformWorkItemData(workItem, projectContext);
       
       return workItemData;
       
@@ -228,7 +226,7 @@ export class BacklogExportService {
   /**
    * Transform work item REST API response to our ComprehensiveWorkItemData format
    */
-  private static transformWorkItemData(workItem: any, projectContext: any) {
+  private static async transformWorkItemData(workItem: any, projectContext: any) {
     const fields = workItem.fields || {};
     
     return {
@@ -259,7 +257,7 @@ export class BacklogExportService {
       
       // Store all fields for custom field access
       allFields: fields,
-      customFields: this.extractCustomFields(fields)
+      customFields: await this.extractCustomFields(fields, workItem.fields!['System.WorkItemType'])
     };
   }
 
@@ -330,22 +328,74 @@ export class BacklogExportService {
     return tagsField.split(';').map(tag => tag.trim()).filter(tag => tag.length > 0);
   }
 
-  private static extractCustomFields(allFields: any): { [fieldName: string]: any } {
-    const customFields: { [fieldName: string]: any } = {};
-    
-    Object.entries(allFields).forEach(([fieldName, value]) => {
-      // Consider a field custom if it doesn't start with System. or Microsoft.
-      const isCustomField = fieldName.startsWith('Custom.') || 
-          (!fieldName.startsWith('System.') && 
-           !fieldName.startsWith('Microsoft.VSTS.') &&
-           !fieldName.startsWith('Microsoft.TeamFoundation.'));
+  /**
+   * Extract custom fields for a specific work item type
+   * This ensures only fields relevant to the work item type are included
+   * and includes empty text boxes
+   */
+  private static async extractCustomFields(allFields: any, workItemType: string): Promise<{ [fieldName: string]: any }> {
+    try {
+      // Import the improved API functions
+      const { getWorkItemTypeFields, getAllWorkItemFields } = await import('../../common/api');
       
-      if (isCustomField && value !== null && value !== undefined) {
-        customFields[fieldName] = value;
-      }
-    });
-    
-    return customFields;
+      // Get fields available for this specific work item type
+      const workItemTypeFields = await getWorkItemTypeFields(workItemType);
+      const availableFieldNames = new Set(workItemTypeFields.map((field: any) => field.referenceName));
+      
+      // Also get all field definitions for display names
+      const allFieldDefinitions = await getAllWorkItemFields();
+      const fieldDefinitionsMap = new Map(allFieldDefinitions.map(field => [field.referenceName, field]));
+      
+      const customFields: { [fieldName: string]: any } = {};
+      
+      Object.entries(allFields).forEach(([fieldName, value]) => {
+        // Only consider fields that are actually available for this work item type
+        if (!availableFieldNames.has(fieldName)) {
+          return; // Skip fields not available for this work item type
+        }
+        
+        // Consider a field custom if it starts with "Custom." or is clearly custom (not Microsoft/System)
+        const isCustomField = fieldName.startsWith('Custom.') || 
+            (!fieldName.startsWith('System.') && 
+             !fieldName.startsWith('Microsoft.VSTS.') &&
+             !fieldName.startsWith('Microsoft.TeamFoundation.'));
+        
+        if (isCustomField) {
+          // Include ALL custom fields for this work item type, even if empty
+          const fieldDefinition = fieldDefinitionsMap.get(fieldName);
+          customFields[fieldName] = { 
+            value: value || '', // Keep empty string instead of null for processing
+            displayName: fieldDefinition?.name || fieldName,
+            fieldType: fieldDefinition?.type?.toString() || 'string' // Include field type for rich text detection
+          };
+        }
+      });
+      
+      return customFields;
+    } catch (error) {
+      console.warn(`Failed to extract custom fields for work item type '${workItemType}':`, error);
+      
+      // Fallback to the old method if the new approach fails
+      const customFields: { [fieldName: string]: any } = {};
+      
+      Object.entries(allFields).forEach(([fieldName, value]) => {
+        // Consider a field custom if it doesn't start with System. or Microsoft.
+        const isCustomField = fieldName.startsWith('Custom.') || 
+            (!fieldName.startsWith('System.') && 
+             !fieldName.startsWith('Microsoft.VSTS.') &&
+             !fieldName.startsWith('Microsoft.TeamFoundation.'));
+        
+        if (isCustomField) {
+          customFields[fieldName] = {
+            value: value || '', // Include even empty values
+            displayName: fieldName, // Fallback display name
+            fieldType: 'string' // Default field type
+          };
+        }
+      });
+      
+      return customFields;
+    }
   }
 
   private static async getCurrentProjectContext(): Promise<{ projectName: string; organizationName: string }> {

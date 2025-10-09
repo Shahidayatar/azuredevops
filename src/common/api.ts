@@ -93,17 +93,30 @@ export const getAllWorkItemFieldValues = async (): Promise<{ [key: string]: any 
 
 /**
  * Get custom fields (non-system fields) for a work item
+ * This now properly filters to only include fields that are actually defined for the current work item type
  */
 export const getCustomFields = async (): Promise<{ [key: string]: any }> => {
   const allFields = await getAllWorkItemFields();
   const allFieldValues = await getAllWorkItemFieldValues();
   
+  // Get the current work item type to filter fields appropriately
+  const currentWorkItemType = allFieldValues['System.WorkItemType'];
+  
   const customFields: { [key: string]: any } = {};
   
-  // Filter to only include actual custom fields (fields starting with "Custom.")
+  // Get work item type definition to check which fields are actually available for this work item type
+  const workItemTypeFields = await getWorkItemTypeFields(currentWorkItemType);
+  const availableFieldNames = new Set(workItemTypeFields.map(field => field.referenceName));
+  
+  // Filter to only include actual custom fields that are available for this work item type
   allFields.forEach(field => {
     const fieldName = field.referenceName;
     const value = allFieldValues[fieldName];
+    
+    // Only consider fields that are actually available for this work item type
+    if (!availableFieldNames.has(fieldName)) {
+      return; // Skip fields not available for this work item type
+    }
     
     // Consider a field custom if it starts with "Custom." or is clearly custom (not Microsoft/System)
     const isCustomField = fieldName.startsWith('Custom.') || 
@@ -112,13 +125,13 @@ export const getCustomFields = async (): Promise<{ [key: string]: any }> => {
          !fieldName.startsWith('Microsoft.TeamFoundation.'));
         
     if (isCustomField) {
-      // Include custom fields even if they're empty, but provide a default value
-      if (value !== null && value !== undefined && value !== '') {
-        customFields[fieldName] = { value, displayName: field.name };
-      } else if (fieldName.startsWith('Custom.')) {
-        // For fields that clearly start with Custom., include them even if empty
-        customFields[fieldName] = { value: value || '(No value set)', displayName: field.name };
-      }
+      // Include ALL custom fields for this work item type, even if empty
+      // This ensures custom text boxes are included even when they have no value
+      customFields[fieldName] = { 
+        value: value || '', // Keep empty string instead of "(No value set)" for processing
+        displayName: field.name,
+        fieldType: field.type?.toString() || 'string' // Include field type for rich text detection
+      };
     }
   });
   
@@ -126,10 +139,37 @@ export const getCustomFields = async (): Promise<{ [key: string]: any }> => {
 };
 
 /**
+ * Get fields available for a specific work item type
+ */
+export const getWorkItemTypeFields = async (workItemType: string): Promise<WorkItemField[]> => {
+  await SDK.init();
+  const client = getClient(WorkItemTrackingRestClient);
+  const projectName = await getCurrentProjectName();
+  
+  try {
+    // Get the work item type definition which includes the fields available for this type
+    const workItemTypeDefinition = await client.getWorkItemType(projectName, workItemType);
+    
+    // Extract field references from the work item type definition
+    const fieldReferences = workItemTypeDefinition.fields || [];
+    const fieldNames = fieldReferences.map((fieldRef: any) => fieldRef.referenceName);
+    
+    // Get the full field definitions for these fields
+    const allFields = await getAllWorkItemFields();
+    return allFields.filter(field => fieldNames.includes(field.referenceName));
+    
+  } catch (error) {
+    console.warn(`Failed to get fields for work item type '${workItemType}':`, error);
+    // Fallback to all fields if we can't get work item type specific fields
+    return getAllWorkItemFields();
+  }
+};
+
+/**
  * Get all custom fields available for a specific work item type (for UI selection)
  */
 export const getAvailableCustomFields = async (workItemType?: string): Promise<WorkItemField[]> => {
-  const allFields = await getAllWorkItemFields();
+  const allFields = workItemType ? await getWorkItemTypeFields(workItemType) : await getAllWorkItemFields();
   
   // Filter to get only custom fields (prioritize Custom. prefixed fields)
   return allFields.filter(field => {
