@@ -20,10 +20,60 @@ export class BacklogExportService {
   static async initialize(): Promise<void> {
     await SDK.ready();
     
-    // Register context menu action handler
-    await SDK.register(SDK.getContributionId(), {
-      execute: this.handleExportToPdf.bind(this)
-    });
+    // Get the contribution ID to determine which action was triggered
+    const contributionId = SDK.getContributionId();
+    
+    // Register appropriate handler based on contribution ID
+    if (contributionId.endsWith('exportWithChildrenToPdfAction')) {
+      await SDK.register(contributionId, {
+        execute: this.handleExportWithChildrenToPdf.bind(this)
+      });
+    } else {
+      // Default to single work item export (existing functionality)
+      await SDK.register(contributionId, {
+        execute: this.handleExportToPdf.bind(this)
+      });
+    }
+  }
+
+  /**
+   * Export handler for exporting work item with all children 
+   */
+  private static async handleExportWithChildrenToPdf(actionContext: any): Promise<void> {
+    try {
+      console.log('Export with children to PDF action triggered', actionContext);
+      
+      // Extract work item information from context
+      const exportContext = await this.getExportContext(actionContext);
+      
+      if (!exportContext) {
+        throw new Error('Unable to determine work item context for export');
+      }
+
+      // Show loading indicator
+      console.log(`Exporting work item #${exportContext.selectedWorkItemId} with children...`);
+      
+      // Export parent with all children using internal template
+      const result = await this.exportWithChildren(
+        exportContext.selectedWorkItemId, 
+        PdfTemplateType.INTERNAL
+      );
+      
+      if (result.success) {
+        console.log(`Successfully exported work item with children to ${result.fileName} (${result.itemCount} items)`);
+        // Show success message to user
+        alert(`Successfully exported ${result.itemCount} work items to PDF: ${result.fileName}`);
+      } else {
+        throw new Error(result.error || 'Export with children failed');
+      }
+      
+    } catch (error) {
+      console.error('Failed to export work item with children to PDF:', error);
+      
+      // Show error to user
+      const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred during export with children';
+      alert(`Export with children failed: ${errorMessage}`);
+    }
   }
 
   /**
@@ -357,26 +407,234 @@ export class BacklogExportService {
   }
 
   /**
-   * Export work item with children (for future hierarchical export feature)
-   * This method is a placeholder for parent-child relationship export
+   * Export work item with children - creates a single PDF with parent and all child work items
+   * Each work item (parent + children) is rendered with the internal template
    */
   static async exportWithChildren(
     parentWorkItemId: number,
     templateType: PdfTemplateType = PdfTemplateType.INTERNAL
-  ): Promise<{ success: boolean; parentResult: any; childResults: any[] }> {
+  ): Promise<{ success: boolean; fileName: string; error?: string; itemCount: number }> {
     
-    // For now, just export the parent
-    const parentResult = await this.exportSingleWorkItem(parentWorkItemId, templateType);
+    try {
+      console.log(`Starting export with children for work item #${parentWorkItemId}...`);
+      
+      // Get child work item IDs
+      const childWorkItemIds = await this.getChildWorkItemIds(parentWorkItemId);
+      
+      console.log(`Found ${childWorkItemIds.length} child work items for parent #${parentWorkItemId}`);
+      
+      // Generate single combined PDF with parent and all children
+      const result = await this.generateCombinedPdf(parentWorkItemId, childWorkItemIds, templateType);
+      
+      return result;
+      
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error during export with children';
+      console.error('Failed to export work item with children:', error);
+      
+      return {
+        success: false,
+        fileName: '',
+        error: errorMessage,
+        itemCount: 0
+      };
+    }
+  }
+
+  /**
+   * Fetch child work item IDs for a given parent work item
+   */
+  private static async getChildWorkItemIds(parentWorkItemId: number): Promise<number[]> {
+    const { getClient } = await import("azure-devops-extension-api");
+    const { WorkItemTrackingRestClient } = await import("azure-devops-extension-api/WorkItemTracking");
     
-    // TODO: In future iterations:
-    // 1. Fetch child work items using work item relations
-    // 2. Export each child to separate PDF or combine into single PDF
-    // 3. Return comprehensive results
+    try {
+      const client = getClient(WorkItemTrackingRestClient);
+      
+      // Get work item with its relations to find children  
+      const workItem = await client.getWorkItem(parentWorkItemId, undefined, undefined, undefined, 1);
+      
+      const childIds: number[] = [];
+      
+      if (workItem.relations) {
+        // Look for child relationships (System.LinkTypes.Hierarchy-Forward)
+        workItem.relations.forEach(relation => {
+          if (relation.rel === 'System.LinkTypes.Hierarchy-Forward' && relation.url) {
+            // Extract work item ID from the relation URL
+            // URL format: https://dev.azure.com/{org}/{project}/_apis/wit/workItems/{id}
+            const match = relation.url.match(/workItems\/(\d+)$/);
+            if (match) {
+              const childId = parseInt(match[1], 10);
+              if (childId && childId > 0) {
+                childIds.push(childId);
+              }
+            }
+          }
+        });
+      }
+      
+      return childIds;
+      
+    } catch (error) {
+      console.error(`Failed to fetch child work items for #${parentWorkItemId}:`, error);
+      return []; // Return empty array on error so export can still proceed with just parent
+    }
+  }
+
+  /**
+   * Generate a combined PDF with parent work item followed by all child work items
+   * Each work item is rendered using the internal template with proper spacing
+   */
+  private static async generateCombinedPdf(
+    parentWorkItemId: number, 
+    childWorkItemIds: number[], 
+    templateType: PdfTemplateType
+  ): Promise<{ success: boolean; fileName: string; error?: string; itemCount: number }> {
     
-    return {
-      success: parentResult.success,
-      parentResult,
-      childResults: [] // Placeholder for future implementation
-    };
+    try {
+      // Get all work items data (parent + children)
+      const allWorkItemIds = [parentWorkItemId, ...childWorkItemIds];
+      const allWorkItemsData = [];
+      
+      for (const workItemId of allWorkItemIds) {
+        try {
+          const workItemData = await this.getWorkItemDataById(workItemId, templateType);
+          allWorkItemsData.push(workItemData);
+        } catch (error) {
+          console.warn(`Failed to fetch data for work item #${workItemId}, skipping:`, error);
+          // Continue with other work items even if one fails
+        }
+      }
+      
+      if (allWorkItemsData.length === 0) {
+        throw new Error('No work item data could be retrieved');
+      }
+      
+      // Generate combined PDF using the existing PDF generation service
+      await this.generateCombinedPdfDocument(allWorkItemsData, templateType);
+      
+      // Construct filename based on parent work item
+      const parentWorkItem = allWorkItemsData[0];
+      const sanitizedTitle = parentWorkItem.title.replace(/[<>:"/\\|?*]/g, "_").trim();
+      const fileName = `${parentWorkItem.projectName}_${parentWorkItemId}_with_children_${sanitizedTitle}.pdf`;
+      
+      return {
+        success: true,
+        fileName: fileName,
+        itemCount: allWorkItemsData.length
+      };
+      
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error during combined PDF generation';
+      return {
+        success: false,
+        fileName: '',
+        error: errorMessage,
+        itemCount: 0
+      };
+    }
+  }
+
+  /**
+   * Generate a single PDF document containing multiple work items
+   * Creates one PDF and uses existing PdfGenerationService rendering methods for each work item
+   * This reuses ALL existing functionality including styling, templates, etc.
+   */
+  private static async generateCombinedPdfDocument(
+    workItemsData: any[], 
+    templateType: PdfTemplateType
+  ): Promise<void> {
+    
+    // Import required services
+    const { PdfGenerationService } = await import('../work-items/pdfGenerationService');
+    const { FieldConfigurationService } = await import('../work-items/fieldConfigurationService');
+    const { jsPDF } = await import('jspdf');
+    const { generatePdfFilename } = await import('../../common/utils');
+    
+    // Get template configuration
+    const templateConfig = FieldConfigurationService.getTemplateConfig(templateType);
+    
+    // Create ONE PDF document for all work items
+    const doc = new jsPDF({ 
+      unit: "mm", 
+      format: "a4", 
+      orientation: "portrait" 
+    });
+    
+    const margin = { top: 20, right: 20, bottom: 20, left: 20 };
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const contentWidth = pageWidth - margin.left - margin.right;
+    
+    // Remove the default first page
+    doc.deletePage(1);
+    
+    // Render each work item (parent + children) using existing rendering methods
+    for (let i = 0; i < workItemsData.length; i++) {
+      const workItemData = workItemsData[i];
+      const isParent = i === 0;
+      
+      // Add a new page for each work item
+      doc.addPage();
+      
+      // Add a small header to indicate if this is parent or child
+      doc.setFontSize(10);
+      doc.setTextColor(150, 150, 150);
+      const headerText = isParent 
+        ? `PARENT WORK ITEM (${i + 1} of ${workItemsData.length})` 
+        : `CHILD WORK ITEM (${i + 1} of ${workItemsData.length})`;
+      doc.text(headerText, margin.left, margin.top - 8);
+      doc.setTextColor(0, 0, 0); // Reset color
+      
+      // Use the existing rendering methods from PdfGenerationService
+      let cursorY = margin.top;
+      
+      // Call the same rendering methods that generatePdf() uses
+      cursorY = await (PdfGenerationService as any).renderHeader(doc, workItemData, templateConfig, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+      
+      // Render fields by section using existing methods
+      const fieldsBySection = (PdfGenerationService as any).groupFieldsBySection(templateConfig.fields);
+      
+      // Render metadata section
+      if (fieldsBySection.has('metadata')) {
+        cursorY = await (PdfGenerationService as any).renderSection(doc, 'Metadata', fieldsBySection.get('metadata'), workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+      }
+      
+      // Render content section
+      if (fieldsBySection.has('content')) {
+        cursorY = await (PdfGenerationService as any).renderSection(doc, 'Content', fieldsBySection.get('content'), workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+      }
+      
+      // Render relations section (links) if enabled
+      if (templateConfig.includeLinks && workItemData.links && Object.keys(workItemData.links).length > 0) {
+        cursorY = await (PdfGenerationService as any).renderRelationsSection(doc, workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+      }
+      
+      // Render comments section if enabled
+      if (templateConfig.includeComments && workItemData.comments && workItemData.comments.length > 0) {
+        cursorY = await (PdfGenerationService as any).renderCommentsSection(doc, workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+      }
+      
+      // Render attachments section if enabled
+      if (templateConfig.includeAttachments && workItemData.attachments && workItemData.attachments.length > 0) {
+        cursorY = await (PdfGenerationService as any).renderAttachmentsSection(doc, workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+      }
+      
+      // Render custom fields section
+      if (workItemData.customFields && Object.keys(workItemData.customFields).length > 0) {
+        cursorY = await (PdfGenerationService as any).renderCustomFieldsSectionDirect(doc, workItemData.customFields, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+      }
+    }
+    
+    // Generate filename based on parent work item
+    const parentWorkItem = workItemsData[0];
+    const fileName = generatePdfFilename(
+      parentWorkItem.projectName, 
+      parentWorkItem.id, 
+      `${parentWorkItem.title}_with_children`
+    );
+    
+    // Save the single combined PDF
+    doc.save(fileName);
   }
 }
