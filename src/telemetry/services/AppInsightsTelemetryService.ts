@@ -7,7 +7,7 @@
  */
 
 import { ApplicationInsights } from '@microsoft/applicationinsights-web';
-import { APP_INSIGHTS_CONFIG, TELEMETRY_CONFIG, PRIVACY_CONFIG } from '../config';
+import { APP_INSIGHTS_CONFIG, TELEMETRY_CONFIG, PRIVACY_CONFIG } from './config';
 import { 
   ITelemetryService, 
   PdfGenerationTelemetry, 

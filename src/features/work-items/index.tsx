@@ -9,8 +9,13 @@ AzureDevOpsSDK.ready().then(async () => {
   // Initialize telemetry system
   try {
     await TelemetryAPI.initialize(); 
+    
+    // Initialize enhanced telemetry session
+    const { EnhancedTelemetry } = await import("../../telemetry");
+    EnhancedTelemetry.initSession();
+    EnhancedTelemetry.trackPageView('work-item-panel');
+    
     QuickTelemetry.extensionLoaded();
-    console.log("[PDF Extension] Telemetry initialized successfully");
   } catch (error) {
     console.warn("[PDF Extension] Telemetry initialization failed:", error);
   }

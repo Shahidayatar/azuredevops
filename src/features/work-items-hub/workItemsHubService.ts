@@ -11,11 +11,9 @@ export class WorkItemsHubService {
    */
   static async getWorkItems(query: WorkItemsQuery): Promise<WorkItemsResult> {
     try {
-      console.log('WorkItemsHubService: Starting getWorkItems with query:', query);
       
       // Get project context first
       const projectContext = await this.getCurrentProjectContext();
-      console.log('WorkItemsHubService: Project context:', projectContext);
       
       // Import REST client dynamically
       const { getClient } = await import("azure-devops-extension-api");
@@ -25,17 +23,14 @@ export class WorkItemsHubService {
       
       // Build WIQL query based on filter
       const wiqlQuery = await this.buildWiqlQuery(query.filter, projectContext);
-      console.log('WorkItemsHubService: Built WIQL query:', wiqlQuery);
       
       // Execute the query
       const queryResult = await client.queryByWiql({
         query: wiqlQuery
       });
       
-      console.log('WorkItemsHubService: Query result:', queryResult);
       
       if (!queryResult.workItems || queryResult.workItems.length === 0) {
-        console.log('WorkItemsHubService: No work items returned from query');
         return {
           workItems: [],
           totalCount: 0,
@@ -45,7 +40,6 @@ export class WorkItemsHubService {
       
       // Extract work item IDs
       const workItemIds = queryResult.workItems.map(wi => wi.id).filter(id => id !== undefined) as number[];
-      console.log('WorkItemsHubService: Found work item IDs:', workItemIds);
       
       // Apply pagination
       const skip = query.skip || 0;
@@ -53,7 +47,6 @@ export class WorkItemsHubService {
       const paginatedIds = workItemIds.slice(skip, skip + pageSize);
       
       if (paginatedIds.length === 0) {
-        console.log('WorkItemsHubService: No work items after pagination');
         return {
           workItems: [],
           totalCount: workItemIds.length,
@@ -61,7 +54,6 @@ export class WorkItemsHubService {
         };
       }
       
-      console.log('WorkItemsHubService: Fetching details for IDs:', paginatedIds);
       
       // Fetch detailed work item data (one by one to match existing pattern)
       const workItems = [];
@@ -163,7 +155,6 @@ export class WorkItemsHubService {
   private static async buildWiqlQuery(filter: WorkItemsFilter, projectContext: { projectName: string; organizationName: string }): Promise<string> {
     const conditions: string[] = [];
     
-    console.log('BuildWiqlQuery: Filter received:', filter);
     
     // Base condition to get work items from current project using actual project name
     conditions.push(`[System.TeamProject] = '${projectContext.projectName}'`);

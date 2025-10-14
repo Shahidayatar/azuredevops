@@ -45,9 +45,8 @@ class TelemetryManager {
     
     try {
       await this.telemetryService.initialize();
-      console.log('[ELCA PDF Extension] Telemetry initialized successfully');
     } catch (error) {
-      console.error('[ELCA PDF Extension] Failed to initialize telemetry:', error);
+      // Silently handle telemetry initialization errors
     }
   }
 
@@ -208,7 +207,7 @@ class TelemetryManager {
     try {
       await this.telemetryService.flush();
     } catch (error) {
-      console.error('[ELCA PDF Extension] Failed to flush telemetry:', error);
+      // Silently handle telemetry flush errors
     }
   }
 }
@@ -225,6 +224,9 @@ export {
   PERFORMANCE_METRICS,
   ERROR_CATEGORIES
 } from './types';
+
+// Export enhanced telemetry functionality
+export { EnhancedTelemetry, EnhancedTelemetryService } from './enhancedTelemetry';
 
 // Export individual functions for easier integration (these all use the singleton instance)
 export const TelemetryAPI = {

@@ -547,7 +547,7 @@ export class PdfGenerationService {
       
       // If still no spaces, try to split long words at a reasonable point
       if (!formatted.includes(' ') && formatted.length > 6) {
-        // For "shahidcustomfield" - try to find a good split point
+        // For concatenated words like "mycustomfield" - try to find a good split point
         const possibleSplits = [
           { pattern: /(custom)/i, replacement: '$1 ' },
           { pattern: /(field)/i, replacement: ' $1' },

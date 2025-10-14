@@ -10,9 +10,14 @@ AzureDevOpsSDK.ready().then(async () => {
   // Initialize telemetry system
   try {
     await TelemetryAPI.initialize();
+    
+    // Initialize enhanced telemetry session
+    const { EnhancedTelemetry } = await import("../../telemetry");
+    EnhancedTelemetry.initSession();
+    EnhancedTelemetry.trackPageView('backlog-context-menu');
+    
     QuickTelemetry.extensionLoaded();
     QuickTelemetry.contextMenuUsed('export-to-pdf');
-    console.log("[PDF Extension] Backlog telemetry initialized successfully");
   } catch (error) {
     console.warn("[PDF Extension] Backlog telemetry initialization failed:", error);
   }

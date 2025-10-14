@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useEffect } from 'react';
 import { WorkItemsFilter, ExportOptions } from '../types';
 import { WorkItemsHubService } from '../workItemsHubService';
+import { TelemetryAPI } from '../../../telemetry';
 
 interface WorkItemsToolbarProps {
   filter: WorkItemsFilter;
@@ -102,6 +103,13 @@ export const WorkItemsToolbar: React.FC<WorkItemsToolbarProps> = ({
       alert('Please select work items to export');
       return;
     }
+    
+    // Track button click
+    TelemetryAPI.trackFeatureUsage('Hub Export Button', 'clicked-separate', {
+      selectedCount,
+      templateType: 'internal'
+    });
+    
     onExport({ templateType: 'internal', singlePdf: false });
   }, [selectedCount, onExport]);
 
@@ -110,6 +118,13 @@ export const WorkItemsToolbar: React.FC<WorkItemsToolbarProps> = ({
       alert('Please select work items to export');
       return;
     }
+    
+    // Track button click
+    TelemetryAPI.trackFeatureUsage('Hub Export Button', 'clicked-single', {
+      selectedCount,
+      templateType: 'internal'
+    });
+    
     onExport({ templateType: 'internal', singlePdf: true });
   }, [selectedCount, onExport]);
 

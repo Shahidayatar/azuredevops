@@ -69,8 +69,6 @@ export const PrintPdfPanel: React.FC = () => {
         success: true
       });
       
-      console.log(`[PDF Extension] Successfully generated PDF in ${generationTime}ms`);
-      
     } catch (error) {
       const generationTime = Date.now() - startTime;
       
@@ -223,7 +221,7 @@ export const PrintPdfPanel: React.FC = () => {
               Generating...
             </>
           ) : (
-            'Export Maris and shahid'
+            'Export to PDF'
           )}
         </button>
       </div>

@@ -415,9 +415,14 @@ AzureDevOpsSDK.ready().then(async () => {
   // Initialize telemetry system
   try {
     await TelemetryAPI.initialize();
+    
+    // Initialize enhanced telemetry session
+    const { EnhancedTelemetry } = await import("../../telemetry");
+    EnhancedTelemetry.initSession();
+    EnhancedTelemetry.trackPageView('work-items-hub');
+    
     QuickTelemetry.extensionLoaded();
     QuickTelemetry.hubAccessed();
-    console.log("[PDF Extension] Hub telemetry initialized successfully");
   } catch (error) {
     console.warn("[PDF Extension] Hub telemetry initialization failed:", error);
   }

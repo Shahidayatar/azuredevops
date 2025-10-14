@@ -5,6 +5,7 @@ import { WorkItemService } from '../work-items/services';
 import { PdfGenerationService } from '../work-items/pdfGenerationService';
 import { FieldConfigurationService } from '../work-items/fieldConfigurationService';
 import { PdfTemplateType } from '../work-items/types';
+import { TelemetryAPI, QuickTelemetry } from '../../telemetry';
 
 /**
  * Backlog Export Service
@@ -44,18 +45,22 @@ export class BacklogExportService {
    * Export handler for exporting work item with all children 
    */
   private static async handleExportWithChildrenToPdf(actionContext: any): Promise<void> {
+    const startTime = Date.now();
+    let exportContext: BacklogExportContext | null = null;
+    
     try {
-      console.log('Export with children to PDF action triggered', actionContext);
+      
+      // Track context menu usage
+      QuickTelemetry.contextMenuUsed('export-with-children-to-pdf');
       
       // Extract work item information from context
-      const exportContext = await this.getExportContext(actionContext);
+      exportContext = await this.getExportContext(actionContext);
       
       if (!exportContext) {
         throw new Error('Unable to determine work item context for export');
       }
 
       // Show loading indicator
-      console.log(`Exporting work item #${exportContext.selectedWorkItemId} with children...`);
       
       // Export parent with all children using internal template
       const result = await this.exportWithChildren(
@@ -63,8 +68,34 @@ export class BacklogExportService {
         PdfTemplateType.INTERNAL
       );
       
+      const generationTime = Date.now() - startTime;
+      
       if (result.success) {
-        console.log(`Successfully exported work item with children to ${result.fileName} (${result.itemCount} items)`);
+        
+        // Track successful PDF generation
+        TelemetryAPI.trackPdfGeneration({
+          templateType: 'Internal',
+          workItemType: exportContext.selectedWorkItem.workItemType,
+          workItemId: exportContext.selectedWorkItemId,
+          exportMethod: 'context-menu',
+          exportType: 'with-children',
+          includeComments: true, // Internal template includes comments
+          includeAttachments: true, // Internal template includes attachments
+          includeLinks: true, // Internal template includes links
+          generationTimeMs: generationTime,
+          estimatedFileSizeKB: result.itemCount * 50, // Rough estimate
+          projectName: exportContext.projectName,
+          organizationName: exportContext.organizationName,
+          success: true
+        });
+        
+        // Track feature usage
+        TelemetryAPI.trackFeatureUsage('Export with Children', 'completed', {
+          itemCount: result.itemCount,
+          workItemType: exportContext.selectedWorkItem.workItemType,
+          generationTimeMs: generationTime
+        });
+        
         // Show success message to user
         alert(`Successfully exported ${result.itemCount} work items to PDF: ${result.fileName}`);
       } else {
@@ -73,6 +104,32 @@ export class BacklogExportService {
       
     } catch (error) {
       console.error('Failed to export work item with children to PDF:', error);
+      
+      const generationTime = Date.now() - startTime;
+      
+      // Track failed PDF generation
+      TelemetryAPI.trackPdfGeneration({
+        templateType: 'Internal',
+        workItemType: exportContext?.selectedWorkItem?.workItemType || 'Unknown',
+        workItemId: exportContext?.selectedWorkItemId || 0,
+        exportMethod: 'context-menu',
+        exportType: 'with-children',
+        includeComments: true,
+        includeAttachments: true,
+        includeLinks: true,
+        generationTimeMs: generationTime,
+        projectName: exportContext?.projectName || 'Unknown',
+        organizationName: exportContext?.organizationName || 'Unknown',
+        success: false,
+        errorType: 'export-with-children-error',
+        errorMessage: (error as Error).message
+      });
+      
+      // Track the error
+      TelemetryAPI.trackError('export-with-children-error', (error as Error).message, {
+        operationName: 'handleExportWithChildrenToPdf',
+        workItemId: exportContext?.selectedWorkItemId
+      });
       
       // Show error to user
       const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred during export with children';
@@ -84,22 +141,50 @@ export class BacklogExportService {
    * Export handler for exporting multiple selected work items
    */
   private static async handleExportSelectedToPdf(actionContext: any): Promise<void> {
+    const startTime = Date.now();
+    let selectedWorkItemIds: number[] | null = null;
+    let projectContext: any = null;
+    
     try {
-      console.log('Export selected to PDF action triggered', actionContext);
+      
+      // Track context menu usage
+      QuickTelemetry.contextMenuUsed('export-selected-to-pdf');
       
       // Extract multiple work item IDs from context
-      const selectedWorkItemIds = this.extractSelectedWorkItemIds(actionContext);
+      selectedWorkItemIds = this.extractSelectedWorkItemIds(actionContext);
       
       if (!selectedWorkItemIds || selectedWorkItemIds.length === 0) {
         throw new Error('No work items selected for export');
       }
 
+      // Get project context for telemetry
+      projectContext = await this.getCurrentProjectContext();
+
       if (selectedWorkItemIds.length === 1) {
         // If only one item selected, treat as single export
         const result = await this.exportSingleWorkItem(selectedWorkItemIds[0], PdfTemplateType.INTERNAL);
         
+        const generationTime = Date.now() - startTime;
+        
         if (result.success) {
-          console.log(`Successfully exported single work item to ${result.fileName}`);
+          
+          // Track successful single item export
+          TelemetryAPI.trackPdfGeneration({
+            templateType: 'Internal',
+            workItemType: 'Unknown', // We don't have work item type in context here
+            workItemId: selectedWorkItemIds[0],
+            exportMethod: 'context-menu',
+            exportType: 'selected-items',
+            includeComments: true,
+            includeAttachments: true,
+            includeLinks: true,
+            generationTimeMs: generationTime,
+            estimatedFileSizeKB: 50, // Rough estimate
+            projectName: projectContext.projectName,
+            organizationName: projectContext.organizationName,
+            success: true
+          });
+          
           alert(`Successfully exported work item to PDF: ${result.fileName}`);
         } else {
           throw new Error(result.error || 'Export failed');
@@ -108,13 +193,38 @@ export class BacklogExportService {
       }
 
       // Show loading indicator
-      console.log(`Exporting ${selectedWorkItemIds.length} selected work items...`);
       
       // Export all selected work items to a single PDF using internal template
       const result = await this.exportSelectedWorkItems(selectedWorkItemIds, PdfTemplateType.INTERNAL);
       
+      const generationTime = Date.now() - startTime;
+      
       if (result.success) {
-        console.log(`Successfully exported ${selectedWorkItemIds.length} work items to ${result.fileName}`);
+        
+        // Track successful multi-item export
+        TelemetryAPI.trackPdfGeneration({
+          templateType: 'Internal',
+          workItemType: 'Multiple', // Indicate multiple work item types
+          workItemId: selectedWorkItemIds[0], // Use first ID as reference
+          exportMethod: 'context-menu',
+          exportType: 'selected-items',
+          includeComments: true,
+          includeAttachments: true,
+          includeLinks: true,
+          generationTimeMs: generationTime,
+          estimatedFileSizeKB: result.itemCount * 50, // Rough estimate
+          projectName: projectContext.projectName,
+          organizationName: projectContext.organizationName,
+          success: true
+        });
+        
+        // Track feature usage
+        TelemetryAPI.trackFeatureUsage('Export Selected Items', 'completed', {
+          itemCount: result.itemCount,
+          selectedItemIds: selectedWorkItemIds,
+          generationTimeMs: generationTime
+        });
+        
         alert(`Successfully exported ${selectedWorkItemIds.length} work items to PDF: ${result.fileName}`);
       } else {
         throw new Error(result.error || 'Export selected items failed');
@@ -122,6 +232,32 @@ export class BacklogExportService {
       
     } catch (error) {
       console.error('Failed to export selected work items to PDF:', error);
+      
+      const generationTime = Date.now() - startTime;
+      
+      // Track failed export
+      TelemetryAPI.trackPdfGeneration({
+        templateType: 'Internal',
+        workItemType: 'Multiple',
+        workItemId: selectedWorkItemIds?.[0] || 0,
+        exportMethod: 'context-menu',
+        exportType: 'selected-items',
+        includeComments: true,
+        includeAttachments: true,
+        includeLinks: true,
+        generationTimeMs: generationTime,
+        projectName: projectContext?.projectName || 'Unknown',
+        organizationName: projectContext?.organizationName || 'Unknown',
+        success: false,
+        errorType: 'export-selected-error',
+        errorMessage: (error as Error).message
+      });
+      
+      // Track the error
+      TelemetryAPI.trackError('export-selected-error', (error as Error).message, {
+        operationName: 'handleExportSelectedToPdf',
+        selectedItemCount: selectedWorkItemIds?.length || 0
+      });
       
       // Show error to user
       const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred during selected items export';
@@ -134,18 +270,22 @@ export class BacklogExportService {
    * Currently exports single selected work item using internal template
    */
   private static async handleExportToPdf(actionContext: any): Promise<void> {
+    const startTime = Date.now();
+    let exportContext: BacklogExportContext | null = null;
+    
     try {
-      console.log('Export to PDF action triggered', actionContext);
+      
+      // Track context menu usage
+      QuickTelemetry.contextMenuUsed('export-to-pdf');
       
       // Extract work item information from context
-      const exportContext = await this.getExportContext(actionContext);
+      exportContext = await this.getExportContext(actionContext);
       
       if (!exportContext) {
         throw new Error('Unable to determine work item context for export');
       }
 
       // Show loading indicator (could be enhanced with proper UI feedback)
-      console.log(`Exporting work item #${exportContext.selectedWorkItemId}...`);
       
       // For now, use internal template as default
       // Future enhancement: Allow template selection in context menu
@@ -154,8 +294,33 @@ export class BacklogExportService {
         PdfTemplateType.INTERNAL
       );
       
+      const generationTime = Date.now() - startTime;
+      
       if (result.success) {
-        console.log(`Successfully exported work item to ${result.fileName}`);
+        
+        // Track successful PDF generation
+        TelemetryAPI.trackPdfGeneration({
+          templateType: 'Internal',
+          workItemType: exportContext.selectedWorkItem.workItemType,
+          workItemId: exportContext.selectedWorkItemId,
+          exportMethod: 'context-menu',
+          exportType: 'single',
+          includeComments: true, // Internal template includes comments
+          includeAttachments: true, // Internal template includes attachments
+          includeLinks: true, // Internal template includes links
+          generationTimeMs: generationTime,
+          estimatedFileSizeKB: 50, // Rough estimate for single work item
+          projectName: exportContext.projectName,
+          organizationName: exportContext.organizationName,
+          success: true
+        });
+        
+        // Track feature usage
+        TelemetryAPI.trackFeatureUsage('Export Single Item', 'completed', {
+          workItemType: exportContext.selectedWorkItem.workItemType,
+          generationTimeMs: generationTime
+        });
+        
         // Future enhancement: Show success notification
       } else {
         throw new Error(result.error || 'Export failed');
@@ -163,6 +328,32 @@ export class BacklogExportService {
       
     } catch (error) {
       console.error('Failed to export work item to PDF:', error);
+      
+      const generationTime = Date.now() - startTime;
+      
+      // Track failed PDF generation
+      TelemetryAPI.trackPdfGeneration({
+        templateType: 'Internal',
+        workItemType: exportContext?.selectedWorkItem?.workItemType || 'Unknown',
+        workItemId: exportContext?.selectedWorkItemId || 0,
+        exportMethod: 'context-menu',
+        exportType: 'single',
+        includeComments: true,
+        includeAttachments: true,
+        includeLinks: true,
+        generationTimeMs: generationTime,
+        projectName: exportContext?.projectName || 'Unknown',
+        organizationName: exportContext?.organizationName || 'Unknown',
+        success: false,
+        errorType: 'export-single-error',
+        errorMessage: (error as Error).message
+      });
+      
+      // Track the error
+      TelemetryAPI.trackError('export-single-error', (error as Error).message, {
+        operationName: 'handleExportToPdf',
+        workItemId: exportContext?.selectedWorkItemId
+      });
       
       // Show error to user
       const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred during export';
@@ -501,7 +692,6 @@ export class BacklogExportService {
         }
       }
       
-      console.log('Extracted work item IDs from context:', workItemIds);
       return workItemIds.length > 0 ? workItemIds : null;
       
     } catch (error) {
@@ -519,7 +709,6 @@ export class BacklogExportService {
   ): Promise<{ success: boolean; fileName: string; error?: string; itemCount: number }> {
     
     try {
-      console.log(`Starting export of ${workItemIds.length} selected work items...`);
       
       // Get all selected work items data
       const allWorkItemsData = [];
@@ -713,12 +902,10 @@ export class BacklogExportService {
   ): Promise<{ success: boolean; fileName: string; error?: string; itemCount: number }> {
     
     try {
-      console.log(`Starting export with children for work item #${parentWorkItemId}...`);
       
       // Get child work item IDs
       const childWorkItemIds = await this.getChildWorkItemIds(parentWorkItemId);
       
-      console.log(`Found ${childWorkItemIds.length} child work items for parent #${parentWorkItemId}`);
       
       // Generate single combined PDF with parent and all children
       const result = await this.generateCombinedPdf(parentWorkItemId, childWorkItemIds, templateType);
