@@ -2,6 +2,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import * as AzureDevOpsSDK from "azure-devops-extension-sdk";
 import { WorkItemsHub } from './WorkItemsHub';
+import { TelemetryAPI, QuickTelemetry } from "../../telemetry";
 
 // CSS styles for the hub
 const styles = `
@@ -410,7 +411,17 @@ const styles = `
 AzureDevOpsSDK.init();
 
 // Wait for SDK to be ready, then render the hub
-AzureDevOpsSDK.ready().then(() => {
+AzureDevOpsSDK.ready().then(async () => {
+  // Initialize telemetry system
+  try {
+    await TelemetryAPI.initialize();
+    QuickTelemetry.extensionLoaded();
+    QuickTelemetry.hubAccessed();
+    console.log("[PDF Extension] Hub telemetry initialized successfully");
+  } catch (error) {
+    console.warn("[PDF Extension] Hub telemetry initialization failed:", error);
+  }
+
   // Add styles to the document
   const styleSheet = document.createElement('style');
   styleSheet.textContent = styles;
@@ -426,5 +437,11 @@ AzureDevOpsSDK.ready().then(() => {
   AzureDevOpsSDK.notifyLoadSucceeded();
 }).catch(error => {
   console.error('Failed to initialize work items hub:', error);
+  
+  // Track initialization error
+  TelemetryAPI.trackError('initialization-error', error.message, {
+    operationName: 'hub-init'
+  });
+  
   AzureDevOpsSDK.notifyLoadFailed(error);
 });

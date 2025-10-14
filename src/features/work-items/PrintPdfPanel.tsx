@@ -4,6 +4,7 @@ import { FieldConfigurationService } from "./fieldConfigurationService";
 import { WorkItemService } from "./services";
 import { PdfGenerationService } from "./pdfGenerationService";
 import { TemplateSelector, CustomFieldSelector } from "./TemplateSelector";
+import { TelemetryAPI, QuickTelemetry } from "../../telemetry";
 
 export const PrintPdfPanel: React.FC = () => {
   const [selectedTemplate, setSelectedTemplate] = useState<PdfTemplateType>(PdfTemplateType.INTERNAL);
@@ -12,8 +13,13 @@ export const PrintPdfPanel: React.FC = () => {
   const [isGenerating, setIsGenerating] = useState(false);
 
   const handlePrint = async () => {
+    const startTime = Date.now();
+    
     try {
       setIsGenerating(true);
+      
+      // Track panel usage
+      QuickTelemetry.panelOpened();
       
       // Get work item data based on selected template
       const workItemData = await WorkItemService.getWorkItemData(selectedTemplate);
@@ -43,8 +49,58 @@ export const PrintPdfPanel: React.FC = () => {
         }
       });
       
+      const generationTime = Date.now() - startTime;
+      
+      // Track successful PDF generation
+      TelemetryAPI.trackPdfGeneration({
+        templateType: selectedTemplate as any,
+        workItemType: workItemData.workItemType || 'Unknown',
+        workItemId: workItemData.id,
+        exportMethod: 'panel',
+        exportType: 'single',
+        includeComments: templateConfig.includeComments || false,
+        includeAttachments: templateConfig.includeAttachments || false,
+        includeLinks: templateConfig.includeLinks || false,
+        selectedCustomFields: selectedTemplate === PdfTemplateType.CUSTOM ? selectedCustomFields : undefined,
+        generationTimeMs: generationTime,
+        estimatedFileSizeKB: Math.round(JSON.stringify(workItemData).length / 1024),
+        projectName: workItemData.projectName,
+        organizationName: workItemData.organizationName,
+        success: true
+      });
+      
+      console.log(`[PDF Extension] Successfully generated PDF in ${generationTime}ms`);
+      
     } catch (error) {
+      const generationTime = Date.now() - startTime;
+      
       console.error('Failed to generate PDF:', error);
+      
+      // Track failed PDF generation
+      TelemetryAPI.trackPdfGeneration({
+        templateType: selectedTemplate as any,
+        workItemType: 'Unknown',
+        workItemId: 0,
+        exportMethod: 'panel',
+        exportType: 'single',
+        includeComments: false,
+        includeAttachments: false,
+        includeLinks: false,
+        selectedCustomFields: selectedTemplate === PdfTemplateType.CUSTOM ? selectedCustomFields : undefined,
+        generationTimeMs: generationTime,
+        projectName: 'Unknown',
+        organizationName: 'Unknown',
+        success: false,
+        errorType: 'pdf-generation-error',
+        errorMessage: (error as Error).message
+      });
+      
+      // Track the error
+      TelemetryAPI.trackError('pdf-generation-error', (error as Error).message, {
+        operationName: 'generatePdf',
+        templateType: selectedTemplate
+      });
+      
       alert('Failed to generate PDF. Please try again.');
     } finally {
       setIsGenerating(false);
@@ -53,6 +109,9 @@ export const PrintPdfPanel: React.FC = () => {
 
   const handleTemplateChange = (template: PdfTemplateType) => {
     setSelectedTemplate(template);
+    
+    // Track template selection
+    QuickTelemetry.templateSelected(template);
     
     // Initialize custom field selection with required fields
     if (template === PdfTemplateType.CUSTOM) {
@@ -117,7 +176,15 @@ export const PrintPdfPanel: React.FC = () => {
       }}>
         <button
           className="pdf-export-button"
-          onClick={handlePrint}
+          onClick={() => {
+            // Track button click
+            TelemetryAPI.trackFeatureUsage('PDF Export Button', 'clicked', {
+              templateType: selectedTemplate,
+              isGenerating: isGenerating.toString(),
+              customFieldsSelected: selectedCustomFields.length
+            });
+            handlePrint();
+          }}
           disabled={isGenerating}
           style={{
             backgroundColor: isGenerating ? '#a19f9d' : '#0078d4',

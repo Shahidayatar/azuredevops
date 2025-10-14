@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { PdfTemplateType } from './types';
 import { FieldConfigurationService } from './fieldConfigurationService';
 import { getAvailableCustomFields, getWorkItemFields } from '../../common/api';
+import { TelemetryAPI } from '../../telemetry';
 import type { WorkItemField } from 'azure-devops-extension-api/WorkItemTracking';
 
 interface TemplateSelectorProps {
@@ -211,20 +212,50 @@ export const CustomFieldSelector: React.FC<CustomFieldSelectorProps> = ({
   const handleFieldToggle = (fieldName: string, isRequired: boolean) => {
     if (isRequired) return; // Can't uncheck required fields
     
-    if (selectedFields.includes(fieldName)) {
+    const wasSelected = selectedFields.includes(fieldName);
+    
+    if (wasSelected) {
       onFieldsChange(selectedFields.filter(f => f !== fieldName));
+      // Track field deselection
+      TelemetryAPI.trackFeatureUsage('Custom Template Field', 'field-deselected', {
+        fieldName: fieldName,
+        fieldType: 'standard',
+        action: 'remove'
+      });
     } else {
       onFieldsChange([...selectedFields, fieldName]);
+      // Track field selection
+      TelemetryAPI.trackFeatureUsage('Custom Template Field', 'field-selected', {
+        fieldName: fieldName,
+        fieldType: 'standard',
+        action: 'add'
+      });
     }
   };
 
   const handleCustomFieldToggle = (fieldName: string) => {
     if (!onCustomFieldsChange) return;
     
-    if (selectedCustomFields.includes(fieldName)) {
+    const wasSelected = selectedCustomFields.includes(fieldName);
+    
+    if (wasSelected) {
       onCustomFieldsChange(selectedCustomFields.filter(f => f !== fieldName));
+      // Track custom field deselection
+      TelemetryAPI.trackFeatureUsage('Custom Field Selection', 'custom-field-deselected', {
+        fieldName: fieldName,
+        fieldType: 'custom',
+        action: 'remove',
+        totalSelected: selectedCustomFields.length - 1
+      });
     } else {
       onCustomFieldsChange([...selectedCustomFields, fieldName]);
+      // Track custom field selection
+      TelemetryAPI.trackFeatureUsage('Custom Field Selection', 'custom-field-selected', {
+        fieldName: fieldName,
+        fieldType: 'custom',
+        action: 'add',
+        totalSelected: selectedCustomFields.length + 1
+      });
     }
   };
 

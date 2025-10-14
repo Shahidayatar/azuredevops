@@ -6,6 +6,7 @@
     "watch": "webpack --watch"
   },
   "dependencies": {
+    "@microsoft/applicationinsights-web": "^3.3.10",
     "@types/twemoji": "^13.1.1",
     "azure-devops-extension-api": "^4.258.0",
     "azure-devops-extension-sdk": "^3.0.0",
