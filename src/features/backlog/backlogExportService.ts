@@ -123,8 +123,9 @@ export class BacklogExportService {
           generationTimeMs: generationTime
         });
         
-        // Show success message to user
-        alert(`✅ Successfully exported ${result.itemCount} work items to PDF!\n\nFile: ${result.fileName}`);
+        // PDF is downloaded automatically - just close the dialog
+        // No alert needed, user will see the PDF download in browser
+        
       } else {
         await this.closeProgressDialog();
         throw new Error(result.error || 'Export with children failed');
@@ -217,7 +218,8 @@ export class BacklogExportService {
             success: true
           });
           
-          alert(`Successfully exported work item to PDF: ${result.fileName}`);
+          // PDF is downloaded automatically - no alert needed
+          
         } else {
           throw new Error(result.error || 'Export failed');
         }
@@ -274,7 +276,9 @@ export class BacklogExportService {
           generationTimeMs: generationTime
         });
         
-        alert(`Successfully exported ${selectedWorkItemIds.length} work items to PDF: ${result.fileName}`);
+        // PDF is downloaded automatically - just close the dialog
+        // No alert needed, user will see the PDF download in browser
+        
       } else {
         await this.closeProgressDialog();
         throw new Error(result.error || 'Export selected items failed');
