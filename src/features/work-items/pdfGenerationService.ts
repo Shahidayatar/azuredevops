@@ -1063,12 +1063,30 @@ export class PdfGenerationService {
       // Lists
       if (tag === "ul" || tag === "ol") {
         let index = 1;
+        
+        // Check for CSS list indentation (including padding-inline-start which is common for lists)
+        const listPaddingInline = parseFloat(computedStyle.paddingInlineStart || computedStyle.paddingLeft) || 0;
+        const listMarginLeft = parseFloat(computedStyle.marginLeft) || 0;
+        const totalListPadding = listPaddingInline + listMarginLeft;
+        
+        // Azure DevOps lists typically have default indentation of ~40px
+        // If no CSS indentation detected, apply default list indentation
+        let listIndent = elementIndent;
+        if (totalListPadding > 0) {
+          // Convert px to indent levels (16px = 1 level = 8mm in PDF)
+          const cssListIndent = Math.round(totalListPadding / 16);
+          listIndent = Math.max(elementIndent, cssListIndent);
+        } else {
+          // No CSS detected, apply default indentation for lists (about 2.5 indent levels = 20mm = ~40px equivalent)
+          listIndent = elementIndent + 1.5;
+        }
+        
         for (const li of Array.from(el.children)) {
           const bullet = tag === "ol" ? `${index++}. ` : "• ";
           
           // Special handling for list items with increased indentation
-          const listIndentX = x + (elementIndent * 8);
-          const listWidth = width - (elementIndent * 8);
+          const listIndentX = x + (listIndent * 8);
+          const listWidth = width - (listIndent * 8);
           const listItemContent = await PdfGenerationService.renderListItemInline(doc, li, bullet, listIndentX, y, listWidth, pageHeight, bottomMargin, newStyle, lineHeight);
           y = listItemContent;
           y += 2;
@@ -1292,16 +1310,28 @@ export class PdfGenerationService {
       if (type === Node.TEXT_NODE) {
         const txt = PdfGenerationService.preserveWhitespace(node.nodeValue || "");
         if (txt) {
-          let textToRender = txt;
-          if (!bulletRendered) {
-            textToRender = bullet + txt;
+          // Preserve leading whitespace/indentation from the text content
+          const leadingSpaces = txt.match(/^\s*/)?.[0] || "";
+          const spaceIndent = leadingSpaces.length * doc.getTextWidth(" ");
+          
+          // Calculate the x position for this text, accounting for leading spaces
+          const textX = currentX + spaceIndent;
+          const trimmedText = txt.trimStart();
+          
+          let textToRender = trimmedText;
+          if (!bulletRendered && trimmedText) {
+            // Add bullet to the first non-empty text
+            textToRender = bullet + trimmedText;
             bulletRendered = true;
           }
-          y = PdfGenerationService.drawStyledTextBlock(doc, textToRender, currentX, y, width - (currentX - x), pageHeight, bottomMargin, currentStyle, lineHeight);
           
-          // After rendering the first text with bullet, adjust x for subsequent content
-          if (textToRender.startsWith(bullet)) {
-            currentX = x + 6; // Indent subsequent content
+          if (textToRender) {
+            y = PdfGenerationService.drawStyledTextBlock(doc, textToRender, textX, y, width - (textX - x), pageHeight, bottomMargin, currentStyle, lineHeight);
+            
+            // After rendering the first text with bullet, adjust x for subsequent content
+            if (textToRender.startsWith(bullet)) {
+              currentX = x + 6; // Indent subsequent content
+            }
           }
         }
         return;
