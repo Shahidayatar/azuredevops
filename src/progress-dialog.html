@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Export Progress</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 280px;
+            padding: 40px 20px;
+        }
+        
+        .container {
+            text-align: center;
+            width: 100%;
+            max-width: 400px;
+        }
+        
+        .spinner-container {
+            position: relative;
+            width: 80px;
+            height: 80px;
+            margin: 0 auto 30px;
+        }
+        
+        .spinner {
+            width: 80px;
+            height: 80px;
+            border: 4px solid #f0f0f0;
+            border-top: 4px solid #0078d4;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        
+        .download-icon {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 32px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        h2 {
+            color: #323130;
+            font-size: 22px;
+            font-weight: 600;
+            margin-bottom: 16px;
+        }
+        
+        .status-text {
+            color: #605e5c;
+            font-size: 15px;
+            margin-bottom: 24px;
+            line-height: 1.5;
+        }
+        
+        .download-info {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #f3f2f1;
+            padding: 16px 24px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        
+        .download-icon-small {
+            font-size: 24px;
+            margin-right: 12px;
+        }
+        
+        .download-text {
+            font-size: 16px;
+            color: #323130;
+        }
+        
+        .item-count {
+            font-weight: 700;
+            color: #0078d4;
+            font-size: 20px;
+        }
+        
+        .progress-bar {
+            width: 100%;
+            height: 6px;
+            background: #edebe9;
+            border-radius: 3px;
+            overflow: hidden;
+        }
+        
+        .progress-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #0078d4, #106ebe);
+            border-radius: 3px;
+            animation: indeterminate 2s ease-in-out infinite;
+            width: 40%;
+        }
+        
+        @keyframes indeterminate {
+            0% {
+                transform: translateX(-100%);
+            }
+            100% {
+                transform: translateX(350%);
+            }
+        }
+        
+        .note {
+            margin-top: 20px;
+            color: #8a8886;
+            font-size: 13px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="spinner-container">
+            <div class="spinner"></div>
+            <div class="download-icon">📄</div>
+        </div>
+        
+        <h2>📥 Downloading PDF</h2>
+        
+        <p class="status-text">Your document is being generated</p>
+        
+        <div class="download-info">
+            <span class="download-icon-small">📊</span>
+            <span class="download-text">
+                Downloading <span class="item-count" id="itemCount">0</span> work items to PDF
+            </span>
+        </div>
+        
+        <div class="progress-bar">
+            <div class="progress-bar-fill"></div>
+        </div>
+        
+        <p class="note">This will only take a moment</p>
+    </div>
+    
+    <script>
+        // Azure DevOps automatically provides VSS SDK for external-content dialogs
+        setTimeout(function() {
+            if (typeof VSS !== 'undefined') {
+                VSS.init({
+                    usePlatformStyles: false,
+                    explicitNotifyLoaded: true
+                });
+
+                VSS.ready(function() {
+                    try {
+                        const config = VSS.getConfiguration();
+                        
+                        if (config && config.itemCount) {
+                            document.getElementById('itemCount').textContent = config.itemCount;
+                        }
+                        
+                        VSS.notifyLoadSucceeded();
+                    } catch (error) {
+                        // Fallback
+                        VSS.notifyLoadSucceeded();
+                    }
+                });
+            }
+        }, 100);
+    </script>
+</body>
+</html>

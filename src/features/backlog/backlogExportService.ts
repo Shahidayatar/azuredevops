@@ -60,17 +60,44 @@ export class BacklogExportService {
         throw new Error('Unable to determine work item context for export');
       }
 
-      // Show loading indicator
+      // Get child work item IDs first
+      const childWorkItemIds = await this.getChildWorkItemIds(exportContext.selectedWorkItemId);
+      const totalItemCount = childWorkItemIds.length + 1; // +1 for parent
+      
+      // If there are more than 7 items total, show confirmation dialog
+      if (totalItemCount > 7) {
+        const userConfirmed = confirm(
+          `⚠️ Large Export Warning\n\n` +
+          `You are about to export ${totalItemCount} work items (1 parent + ${childWorkItemIds.length} children).\n\n` +
+          `This may take some time and will generate a large PDF file.\n\n` +
+          `Do you want to continue?`
+        );
+        
+        if (!userConfirmed) {
+          // Track cancellation
+          TelemetryAPI.trackFeatureUsage('Export with Children', 'cancelled', {
+            itemCount: totalItemCount,
+            reason: 'user-cancelled-large-export'
+          });
+          return; // User cancelled, exit early
+        }
+      }
+      
+      // Show progress dialog
+      await this.showProgressDialog(totalItemCount);
       
       // Export parent with all children using internal template
       const result = await this.exportWithChildren(
         exportContext.selectedWorkItemId, 
-        PdfTemplateType.INTERNAL
+        PdfTemplateType.INTERNAL,
+        childWorkItemIds // Pass pre-fetched children to avoid fetching twice
       );
       
       const generationTime = Date.now() - startTime;
-      
+        
       if (result.success) {
+        // Close dialog before alert
+        await this.closeProgressDialog();
         
         // Track successful PDF generation
         TelemetryAPI.trackPdfGeneration({
@@ -97,13 +124,18 @@ export class BacklogExportService {
         });
         
         // Show success message to user
-        alert(`Successfully exported ${result.itemCount} work items to PDF: ${result.fileName}`);
+        alert(`✅ Successfully exported ${result.itemCount} work items to PDF!\n\nFile: ${result.fileName}`);
       } else {
+        await this.closeProgressDialog();
         throw new Error(result.error || 'Export with children failed');
       }
       
     } catch (error) {
+      await this.closeProgressDialog();
       console.error('Failed to export work item with children to PDF:', error);
+      
+      // Restore title if error
+      document.title = document.title.replace(/^⏳.*/, 'Azure DevOps');
       
       const generationTime = Date.now() - startTime;
       
@@ -133,7 +165,7 @@ export class BacklogExportService {
       
       // Show error to user
       const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred during export with children';
-      alert(`Export with children failed: ${errorMessage}`);
+      alert(`❌ Export with children failed: ${errorMessage}`);
     }
   }
 
@@ -192,14 +224,31 @@ export class BacklogExportService {
         return;
       }
 
-      // Show loading indicator
-      
+      // Check if more than 7 items and show confirmation
+      if (selectedWorkItemIds.length > 7) {
+        const confirmed = confirm(
+          `⚠️ Large Export Warning\n\n` +
+          `You are about to export ${selectedWorkItemIds.length} work items.\n\n` +
+          `This may take some time and result in a large PDF file.\n\n` +
+          `Do you want to continue?`
+        );
+        
+        if (!confirmed) {
+          return;
+        }
+      }
+
+      // Show progress dialog
+      await this.showProgressDialog(selectedWorkItemIds.length);
+
       // Export all selected work items to a single PDF using internal template
       const result = await this.exportSelectedWorkItems(selectedWorkItemIds, PdfTemplateType.INTERNAL);
       
       const generationTime = Date.now() - startTime;
       
       if (result.success) {
+        // Close dialog before alert
+        await this.closeProgressDialog();
         
         // Track successful multi-item export
         TelemetryAPI.trackPdfGeneration({
@@ -227,10 +276,12 @@ export class BacklogExportService {
         
         alert(`Successfully exported ${selectedWorkItemIds.length} work items to PDF: ${result.fileName}`);
       } else {
+        await this.closeProgressDialog();
         throw new Error(result.error || 'Export selected items failed');
       }
       
     } catch (error) {
+      await this.closeProgressDialog();
       console.error('Failed to export selected work items to PDF:', error);
       
       const generationTime = Date.now() - startTime;
@@ -898,13 +949,16 @@ export class BacklogExportService {
    */
   static async exportWithChildren(
     parentWorkItemId: number,
-    templateType: PdfTemplateType = PdfTemplateType.INTERNAL
+    templateType: PdfTemplateType = PdfTemplateType.INTERNAL,
+    preFetchedChildIds?: number[] // Optional: pass pre-fetched child IDs to avoid fetching twice
   ): Promise<{ success: boolean; fileName: string; error?: string; itemCount: number }> {
     
     try {
       
-      // Get child work item IDs
-      const childWorkItemIds = await this.getChildWorkItemIds(parentWorkItemId);
+      // Get child work item IDs (use pre-fetched if provided)
+      const childWorkItemIds = preFetchedChildIds !== undefined 
+        ? preFetchedChildIds 
+        : await this.getChildWorkItemIds(parentWorkItemId);
       
       
       // Generate single combined PDF with parent and all children
@@ -926,7 +980,7 @@ export class BacklogExportService {
   }
 
   /**
-   * Fetch child work item IDs for a given parent work item
+   * Fetch child work item IDs for a given parent work item - RECURSIVELY fetches ALL descendants
    */
   private static async getChildWorkItemIds(parentWorkItemId: number): Promise<number[]> {
     const { getClient } = await import("azure-devops-extension-api");
@@ -935,29 +989,52 @@ export class BacklogExportService {
     try {
       const client = getClient(WorkItemTrackingRestClient);
       
-      // Get work item with its relations to find children  
-      const workItem = await client.getWorkItem(parentWorkItemId, undefined, undefined, undefined, 1);
+      // Use a Set to track all descendants and avoid duplicates
+      const allDescendantIds = new Set<number>();
       
-      const childIds: number[] = [];
+      // Queue for BFS traversal of the hierarchy
+      const toProcess: number[] = [parentWorkItemId];
+      const processed = new Set<number>();
       
-      if (workItem.relations) {
-        // Look for child relationships (System.LinkTypes.Hierarchy-Forward)
-        workItem.relations.forEach(relation => {
-          if (relation.rel === 'System.LinkTypes.Hierarchy-Forward' && relation.url) {
-            // Extract work item ID from the relation URL
-            // URL format: https://dev.azure.com/{org}/{project}/_apis/wit/workItems/{id}
-            const match = relation.url.match(/workItems\/(\d+)$/);
-            if (match) {
-              const childId = parseInt(match[1], 10);
-              if (childId && childId > 0) {
-                childIds.push(childId);
+      while (toProcess.length > 0) {
+        const currentId = toProcess.shift()!;
+        
+        // Skip if already processed (avoid infinite loops)
+        if (processed.has(currentId)) {
+          continue;
+        }
+        processed.add(currentId);
+        
+        // Get work item with its relations to find children  
+        const workItem = await client.getWorkItem(currentId, undefined, undefined, undefined, 1);
+        
+        if (workItem.relations) {
+          // Look for child relationships (System.LinkTypes.Hierarchy-Forward)
+          workItem.relations.forEach(relation => {
+            if (relation.rel === 'System.LinkTypes.Hierarchy-Forward' && relation.url) {
+              // Extract work item ID from the relation URL
+              // URL format: https://dev.azure.com/{org}/{project}/_apis/wit/workItems/{id}
+              const match = relation.url.match(/workItems\/(\d+)$/);
+              if (match) {
+                const childId = parseInt(match[1], 10);
+                if (childId && childId > 0) {
+                  // Add to descendants (exclude the parent itself)
+                  if (childId !== parentWorkItemId) {
+                    allDescendantIds.add(childId);
+                  }
+                  // Add to processing queue to find its children recursively
+                  if (!processed.has(childId)) {
+                    toProcess.push(childId);
+                  }
+                }
               }
             }
-          }
-        });
+          });
+        }
       }
       
-      return childIds;
+      // Convert Set to Array maintaining order (BFS order)
+      return Array.from(allDescendantIds);
       
     } catch (error) {
       console.error(`Failed to fetch child work items for #${parentWorkItemId}:`, error);
@@ -1120,5 +1197,40 @@ export class BacklogExportService {
     
     // Save the single combined PDF
     doc.save(fileName);
+  }
+  /**
+   * Show progress dialog using Azure DevOps SDK
+   */
+  private static progressDialogInstance: any = null;
+  
+  private static async showProgressDialog(itemCount: number): Promise<void> {
+    try {
+      const dialogService = await SDK.getService<any>("ms.vss-web.dialog-service");
+      
+      this.progressDialogInstance = await dialogService.openDialog(SDK.getExtensionContext().id + ".progress-dialog", {
+        title: "",
+        configuration: {
+          itemCount: itemCount
+        },
+        width: 500,
+        height: 350,
+        resizable: false,
+        buttons: []
+      });
+    } catch (error) {
+      // Silently handle
+    }
+  }
+
+  private static async closeProgressDialog(): Promise<void> {
+    if (this.progressDialogInstance) {
+      try {
+        await new Promise(resolve => setTimeout(resolve, 500));
+        this.progressDialogInstance.close();
+        this.progressDialogInstance = null;
+      } catch (error) {
+        this.progressDialogInstance = null;
+      }
+    }
   }
 }
