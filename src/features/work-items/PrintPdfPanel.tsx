@@ -11,6 +11,11 @@ export const PrintPdfPanel: React.FC = () => {
   const [customSelectedFields, setCustomSelectedFields] = useState<string[]>([]);
   const [selectedCustomFields, setSelectedCustomFields] = useState<string[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
+  
+  // State for custom template additional options
+  const [includeLinks, setIncludeLinks] = useState(false);
+  const [includeComments, setIncludeComments] = useState(false);
+  const [includeAttachments, setIncludeAttachments] = useState(false);
 
   const handlePrint = async () => {
     const startTime = Date.now();
@@ -21,21 +26,32 @@ export const PrintPdfPanel: React.FC = () => {
       // Track panel usage
       QuickTelemetry.panelOpened();
       
-      // Get work item data based on selected template
-      const workItemData = await WorkItemService.getWorkItemData(selectedTemplate);
-      
-      // Get template configuration
+      // Get template configuration FIRST
       let templateConfig = FieldConfigurationService.getTemplateConfig(selectedTemplate);
       
-      // For custom template, filter fields based on user selection
-      if (selectedTemplate === PdfTemplateType.CUSTOM && customSelectedFields.length > 0) {
+      // For custom template, override the additional options based on user selection
+      if (selectedTemplate === PdfTemplateType.CUSTOM) {
         templateConfig = {
           ...templateConfig,
-          fields: templateConfig.fields.filter(field => 
-            field.isRequired || customSelectedFields.includes(field.fieldName)
-          )
+          includeLinks: includeLinks,
+          includeComments: includeComments,
+          includeAttachments: includeAttachments
         };
+        
+        // Filter fields based on user selection
+        if (customSelectedFields.length > 0) {
+          templateConfig = {
+            ...templateConfig,
+            fields: templateConfig.fields.filter(field => 
+              field.isRequired || customSelectedFields.includes(field.fieldName)
+            )
+          };
+        }
       }
+      
+      // Get work item data based on the UPDATED template configuration
+      // This ensures that links and attachments are fetched when the user checks those options
+      const workItemData = await WorkItemService.getWorkItemData(selectedTemplate, templateConfig);
       
       // Generate and download the PDF
       await PdfGenerationService.generatePdf({
@@ -116,6 +132,10 @@ export const PrintPdfPanel: React.FC = () => {
       const requiredFields = FieldConfigurationService.getRequiredFieldNames(template);
       setCustomSelectedFields(requiredFields);
       setSelectedCustomFields([]); // Reset custom fields selection
+      // Reset additional options
+      setIncludeLinks(false);
+      setIncludeComments(false);
+      setIncludeAttachments(false);
     }
   };
 
@@ -130,29 +150,6 @@ export const PrintPdfPanel: React.FC = () => {
       display: 'flex',
       flexDirection: 'column'
     }}>
-      <div className="pdf-panel-header" style={{
-        marginBottom: '20px',
-        paddingBottom: '16px',
-        borderBottom: '1px solid #edebe9'
-      }}>
-        <h3 style={{
-          margin: '0 0 10px 0',
-          fontSize: '18px',
-          fontWeight: '600',
-          color: '#323130'
-        }}>
-          Export to PDF
-        </h3>
-        <p style={{
-          margin: 0,
-          fontSize: '14px',
-          color: '#605e5c',
-          lineHeight: '1.4'
-        }}>
-          Choose a template and export this work item as a PDF document.
-        </p>
-      </div>
-
       <TemplateSelector
         selectedTemplate={selectedTemplate}
         onTemplateChange={handleTemplateChange}
@@ -165,6 +162,12 @@ export const PrintPdfPanel: React.FC = () => {
         onFieldsChange={setCustomSelectedFields}
         selectedCustomFields={selectedCustomFields}
         onCustomFieldsChange={setSelectedCustomFields}
+        includeLinks={includeLinks}
+        includeComments={includeComments}
+        includeAttachments={includeAttachments}
+        onIncludeLinksChange={setIncludeLinks}
+        onIncludeCommentsChange={setIncludeComments}
+        onIncludeAttachmentsChange={setIncludeAttachments}
       />
 
       <div style={{ 

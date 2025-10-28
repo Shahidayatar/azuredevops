@@ -297,7 +297,7 @@ export class PdfGenerationService {
     if (links.parent && links.parent.length > 0) {
       y = this.drawTextBlock(doc, "Parent Items:", x, y, width, pageHeight, bottomMargin);
       for (const parent of links.parent) {
-        y = this.drawTextBlock(doc, `  • ${parent.title} (#${parent.id})`, x, y, width, pageHeight, bottomMargin);
+        y = this.renderClickableWorkItemLink(doc, parent, workItemData, x + 4, y, width - 4, pageHeight, bottomMargin);
       }
       y += 2;
     }
@@ -305,7 +305,7 @@ export class PdfGenerationService {
     if (links.children && links.children.length > 0) {
       y = this.drawTextBlock(doc, "Child Items:", x, y, width, pageHeight, bottomMargin);
       for (const child of links.children) {
-        y = this.drawTextBlock(doc, `  • ${child.title} (#${child.id})`, x, y, width, pageHeight, bottomMargin);
+        y = this.renderClickableWorkItemLink(doc, child, workItemData, x + 4, y, width - 4, pageHeight, bottomMargin);
       }
       y += 2;
     }
@@ -313,12 +313,80 @@ export class PdfGenerationService {
     if (links.related && links.related.length > 0) {
       y = this.drawTextBlock(doc, "Related Items:", x, y, width, pageHeight, bottomMargin);
       for (const related of links.related) {
-        y = this.drawTextBlock(doc, `  • ${related.title} (#${related.id})`, x, y, width, pageHeight, bottomMargin);
+        y = this.renderClickableWorkItemLink(doc, related, workItemData, x + 4, y, width - 4, pageHeight, bottomMargin);
       }
       y += 2;
     }
     
     return y + 3;
+  }
+
+  /**
+   * Render a clickable work item link with blue color and underline
+   */
+  private static renderClickableWorkItemLink(
+    doc: jsPDF,
+    linkedItem: { id: number; title: string; workItemType: string },
+    workItemData: ComprehensiveWorkItemData,
+    x: number,
+    y: number,
+    width: number,
+    pageHeight: number,
+    bottomMargin: number
+  ): number {
+    // Check for page break
+    const lineHeight = 6;
+    if (y + lineHeight > pageHeight - bottomMargin) {
+      doc.addPage();
+      y = 20; // top margin for new page
+    }
+    
+    // Build the link text
+    const linkText = `• ${linkedItem.title} (#${linkedItem.id})`;
+    
+    // Build the Azure DevOps work item URL
+    const encodedProjectName = encodeURIComponent(workItemData.projectName);
+    const workItemUrl = `https://dev.azure.com/${workItemData.organizationName}/${encodedProjectName}/_workitems/edit/${linkedItem.id}/`;
+    
+    // Set blue color for the link
+    doc.setTextColor(0, 0, 255);
+    
+    // Split text to handle wrapping
+    const lines = doc.splitTextToSize(linkText, width);
+    
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      
+      // Check for page break again for each line
+      if (y + lineHeight > pageHeight - bottomMargin) {
+        doc.addPage();
+        y = 20;
+      }
+      
+      // Get text width for underline
+      const textWidth = doc.getTextWidth(line);
+      
+      // Draw the text
+      doc.text(line, x, y);
+      
+      // Add clickable link area (only for the first line, linking the whole thing)
+      if (i === 0) {
+        doc.link(x, y - 4, Math.min(textWidth, width), lineHeight, { url: workItemUrl });
+      }
+      
+      // Draw underline to indicate it's a link
+      doc.setDrawColor(0, 0, 255);
+      doc.setLineWidth(0.2);
+      doc.line(x, y + 1, x + Math.min(textWidth, width), y + 1);
+      
+      y += lineHeight;
+    }
+    
+    // Reset text color to black
+    doc.setTextColor(0, 0, 0);
+    doc.setDrawColor(0, 0, 0);
+    
+    return y;
   }
 
   /**

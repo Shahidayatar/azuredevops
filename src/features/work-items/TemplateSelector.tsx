@@ -39,7 +39,7 @@ export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
         fontWeight: '600',
         color: '#323130'
       }}>
-        Template:
+        Choose Template:
       </label>
       
       <div style={{ position: 'relative', display: 'inline-block', minWidth: '200px' }}>
@@ -159,6 +159,12 @@ interface CustomFieldSelectorProps {
   onFieldsChange: (fields: string[]) => void;
   selectedCustomFields?: string[];
   onCustomFieldsChange?: (fields: string[]) => void;
+  includeLinks?: boolean;
+  includeComments?: boolean;
+  includeAttachments?: boolean;
+  onIncludeLinksChange?: (include: boolean) => void;
+  onIncludeCommentsChange?: (include: boolean) => void;
+  onIncludeAttachmentsChange?: (include: boolean) => void;
 }
 
 /**
@@ -170,7 +176,13 @@ export const CustomFieldSelector: React.FC<CustomFieldSelectorProps> = ({
   selectedFields,
   onFieldsChange,
   selectedCustomFields = [],
-  onCustomFieldsChange
+  onCustomFieldsChange,
+  includeLinks = false,
+  includeComments = false,
+  includeAttachments = false,
+  onIncludeLinksChange,
+  onIncludeCommentsChange,
+  onIncludeAttachmentsChange
 }) => {
   const [availableCustomFields, setAvailableCustomFields] = useState<WorkItemField[]>([]);
   const [isLoadingCustomFields, setIsLoadingCustomFields] = useState(false);
@@ -430,7 +442,8 @@ export const CustomFieldSelector: React.FC<CustomFieldSelectorProps> = ({
         <label style={{ display: 'flex', alignItems: 'center', marginBottom: '4px', cursor: 'pointer' }}>
           <input
             type="checkbox"
-            defaultChecked={customConfig.includeComments}
+            checked={includeComments}
+            onChange={(e) => onIncludeCommentsChange?.(e.target.checked)}
             style={{ marginRight: '8px' }}
           />
           <span style={{ fontSize: '12px', color: '#323130' }}>Include Comments</span>
@@ -439,7 +452,8 @@ export const CustomFieldSelector: React.FC<CustomFieldSelectorProps> = ({
         <label style={{ display: 'flex', alignItems: 'center', marginBottom: '4px', cursor: 'pointer' }}>
           <input
             type="checkbox"
-            defaultChecked={customConfig.includeLinks}
+            checked={includeLinks}
+            onChange={(e) => onIncludeLinksChange?.(e.target.checked)}
             style={{ marginRight: '8px' }}
           />
           <span style={{ fontSize: '12px', color: '#323130' }}>Include Links</span>
@@ -448,7 +462,8 @@ export const CustomFieldSelector: React.FC<CustomFieldSelectorProps> = ({
         <label style={{ display: 'flex', alignItems: 'center', marginBottom: '4px', cursor: 'pointer' }}>
           <input
             type="checkbox"
-            defaultChecked={customConfig.includeAttachments}
+            checked={includeAttachments}
+            onChange={(e) => onIncludeAttachmentsChange?.(e.target.checked)}
             style={{ marginRight: '8px' }}
           />
           <span style={{ fontSize: '12px', color: '#323130' }}>Include Attachments</span>
