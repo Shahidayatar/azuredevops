@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect } from 'react';
-import { WorkItemsFilter, ExportOptions } from '../types';
+import { WorkItemsFilter, ExportOptions, PaginationState } from '../types';
 import { WorkItemsHubService } from '../workItemsHubService';
 import { TelemetryAPI } from '../../../telemetry';
 
@@ -9,9 +9,11 @@ interface WorkItemsToolbarProps {
   totalCount: number;
   loading: boolean;
   exporting: boolean;
+  pagination: PaginationState;
   onFilterChange: (filter: WorkItemsFilter) => void;
   onExport: (options: ExportOptions) => void;
   onRefresh: () => void;
+  onPageSizeChange: (pageSize: number) => void;
 }
 
 export const WorkItemsToolbar: React.FC<WorkItemsToolbarProps> = ({
@@ -20,9 +22,11 @@ export const WorkItemsToolbar: React.FC<WorkItemsToolbarProps> = ({
   totalCount,
   loading,
   exporting,
+  pagination,
   onFilterChange,
   onExport,
-  onRefresh
+  onRefresh,
+  onPageSizeChange
 }) => {
   const [searchText, setSearchText] = useState(filter.searchText || '');
   const [availableAssignees, setAvailableAssignees] = useState<string[]>([]);
@@ -127,6 +131,11 @@ export const WorkItemsToolbar: React.FC<WorkItemsToolbarProps> = ({
     
     onExport({ templateType: 'internal', singlePdf: true });
   }, [selectedCount, onExport]);
+
+  const handlePageSizeChange = useCallback((e: React.ChangeEvent<HTMLSelectElement>) => {
+    const newPageSize = parseInt(e.target.value, 10);
+    onPageSizeChange(newPageSize);
+  }, [onPageSizeChange]);
 
   const hasActiveFilters = searchText || selectedAssignees.length > 0 || selectedStates.length > 0 || selectedWorkItemTypes.length > 0;
 
@@ -254,6 +263,21 @@ export const WorkItemsToolbar: React.FC<WorkItemsToolbarProps> = ({
             ✖️ Clear Filters
           </button>
         )}
+
+        <div className="filter-group" style={{ marginLeft: 'auto' }}>
+          <label htmlFor="page-size">Items per page:</label>
+          <select
+            id="page-size"
+            value={pagination.pageSize}
+            onChange={handlePageSizeChange}
+            disabled={loading}
+            className="filter-select"
+          >
+            <option value="25">25</option>
+            <option value="50">50</option>
+            <option value="100">100</option>
+          </select>
+        </div>
       </div>
     </div>
   );

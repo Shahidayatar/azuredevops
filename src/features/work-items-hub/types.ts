@@ -56,6 +56,12 @@ export interface ExportProgress {
   cancelled: boolean;
 }
 
+export interface PaginationState {
+  currentPage: number;
+  pageSize: number;
+  totalPages: number;
+}
+
 export interface HubState {
   loading: boolean;
   error?: string;
@@ -65,4 +71,5 @@ export interface HubState {
   filter: WorkItemsFilter;
   exporting: boolean;
   exportProgress?: ExportProgress;
+  pagination: PaginationState;
 }

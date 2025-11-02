@@ -19,19 +19,34 @@ export const WorkItemsHub: React.FC<WorkItemsHubProps> = () => {
     totalCount: 0,
     selectedIds: new Set(),
     filter: {},
-    exporting: false
+    exporting: false,
+    pagination: {
+      currentPage: 1,
+      pageSize: 25,
+      totalPages: 1
+    }
   });
 
   // Load initial work items
-  const loadWorkItems = useCallback(async (newFilter?: WorkItemsFilter) => {
+  const loadWorkItems = useCallback(async (newFilter?: WorkItemsFilter, newPage?: number, newPageSize?: number) => {
     try {
       setState(prev => ({ ...prev, loading: true, error: undefined }));
       
-      const filter = newFilter || state.filter;
+      const filter = newFilter !== undefined ? newFilter : state.filter;
+      const currentPage = newPage !== undefined ? newPage : state.pagination.currentPage;
+      const pageSize = newPageSize !== undefined ? newPageSize : state.pagination.pageSize;
+      
+      // Calculate skip based on page
+      const skip = (currentPage - 1) * pageSize;
+      
       const result = await WorkItemsHubService.getWorkItems({
         filter,
-        pageSize: 200 // Load more items for better UX
+        pageSize,
+        skip
       });
+      
+      // Calculate total pages
+      const totalPages = Math.ceil(result.totalCount / pageSize) || 1;
       
       setState(prev => ({
         ...prev,
@@ -39,7 +54,12 @@ export const WorkItemsHub: React.FC<WorkItemsHubProps> = () => {
         workItems: result.workItems,
         totalCount: result.totalCount,
         filter,
-        selectedIds: new Set() // Clear selection when filter changes
+        selectedIds: new Set(), // Clear selection when filter/page changes
+        pagination: {
+          currentPage,
+          pageSize,
+          totalPages
+        }
       }));
       
     } catch (error) {
@@ -49,7 +69,7 @@ export const WorkItemsHub: React.FC<WorkItemsHubProps> = () => {
         error: error instanceof Error ? error.message : 'Failed to load work items'
       }));
     }
-  }, [state.filter]);
+  }, [state.filter, state.pagination.currentPage, state.pagination.pageSize]);
 
   // Load work items on mount
   useEffect(() => {
@@ -58,13 +78,23 @@ export const WorkItemsHub: React.FC<WorkItemsHubProps> = () => {
 
   // Handle filter changes
   const handleFilterChange = useCallback((newFilter: WorkItemsFilter) => {
-    loadWorkItems(newFilter);
+    loadWorkItems(newFilter, 1); // Reset to first page on filter change
   }, [loadWorkItems]);
 
   // Handle work item selection
   const handleSelectionChange = useCallback((selectedIds: Set<number>) => {
     setState(prev => ({ ...prev, selectedIds }));
   }, []);
+
+  // Handle page change
+  const handlePageChange = useCallback((newPage: number) => {
+    loadWorkItems(undefined, newPage);
+  }, [loadWorkItems]);
+
+  // Handle page size change
+  const handlePageSizeChange = useCallback((newPageSize: number) => {
+    loadWorkItems(undefined, 1, newPageSize); // Reset to first page when changing page size
+  }, [loadWorkItems]);
 
   // Handle export action
   const handleExport = useCallback(async (options: ExportOptions) => {
@@ -274,16 +304,20 @@ export const WorkItemsHub: React.FC<WorkItemsHubProps> = () => {
         totalCount={state.totalCount}
         loading={state.loading}
         exporting={state.exporting}
+        pagination={state.pagination}
         onFilterChange={handleFilterChange}
         onExport={handleExport}
         onRefresh={handleRefresh}
+        onPageSizeChange={handlePageSizeChange}
       />
       
       <WorkItemsGrid
         workItems={state.workItems}
         selectedIds={state.selectedIds}
         loading={state.loading}
+        pagination={state.pagination}
         onSelectionChange={handleSelectionChange}
+        onPageChange={handlePageChange}
       />
       
       {state.exporting && (
