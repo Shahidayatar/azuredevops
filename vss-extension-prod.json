@@ -2,8 +2,8 @@
   "manifestVersion": 1,
   "id": "exportly",
   "publisher": "elcaInformatik",
-  "version": "1.0.0",
-  "name": "Exportly - Professional PDF Export for Work Items",
+  "version": "1.0.5",
+  "name": "Exportly - PDF Export for Work Items",
   "description": "Export Azure DevOps work items to professional PDF documents. Single items, bulk selections, or hierarchies with children. Customizable templates and rich formatting.",
   "public": false,
   "targets": [

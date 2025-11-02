@@ -1,4 +1,4 @@
-# Exportly - Professional PDF Export for Azure DevOps
+# Exportly - PDF Export for Azure DevOps
 
 Transform your Azure DevOps work items into professional PDF documents with customizable templates, rich formatting, and powerful export options. Export single items, multiple selections, or entire hierarchies with child work items - all with beautiful, branded PDF output.
 
@@ -40,14 +40,21 @@ Right-click on any work item to access quick export options:
 - **Export Selected**: Multiple selected work items in one document
 
 ### **Integrated Panel**
-Each work item includes an embedded PDF export panel:
+Each work item includes an embedded PDF export panel for quick and easy exports:
 
 ![Panel Interface](public/panel.png)
 
-- Template selection
-- Custom field configuration  
-- Real-time preview options
-- One-click export functionality
+Access the panel directly from any work item:
+
+![Panel in Work Item](public/PanelInWorkitem.png)
+
+**Panel Features:**
+- Template selection with live preview
+- Custom field configuration and filtering
+- Real-time export options
+- One-click PDF download functionality
+- Progress tracking for large exports
+- Automatic file naming with work item ID
 
 ### **Export Hub**
 Dedicated hub for advanced export operations:
