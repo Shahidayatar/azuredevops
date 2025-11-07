@@ -113,6 +113,23 @@ export class PdfGenerationService {
   }
 
   /**
+   * Get work item type icon (text abbreviation) based on work item type
+   * Using text instead of emojis for PDF compatibility
+   */
+  private static getWorkItemTypeIcon(workItemType: string): string {
+    switch (workItemType.toLowerCase()) {
+      case 'user story': return '[US]';
+      case 'bug': return '[BUG]';
+      case 'task': return '[TASK]';
+      case 'epic': return '[EPIC]';
+      case 'feature': return '[FEAT]';
+      case 'test case': return '[TEST]';
+      case 'issue': return '[ISSUE]';
+      default: return `[${workItemType.substring(0, 4).toUpperCase()}]`;
+    }
+  }
+
+  /**
    * Render the header section with work item ID and title
    */
   private static async renderHeader(
@@ -131,7 +148,14 @@ export class PdfGenerationService {
     
     // Make work item ID clickable for all templates
     const idText = `#${workItemData.id}`;
-    const idTextWidth = doc.getTextWidth(idText);
+    
+    // Get the work item type icon
+    const typeIcon = this.getWorkItemTypeIcon(workItemData.workItemType);
+    
+    // Combine ID and icon for width calculation
+    const idWithIcon = `${idText} ${typeIcon}`;
+    const idWithIconWidth = doc.getTextWidth(idWithIcon);
+    
     const colonAndSpace = `: `;
     const colonSpaceWidth = doc.getTextWidth(colonAndSpace);
     
@@ -139,34 +163,34 @@ export class PdfGenerationService {
     const encodedProjectName = encodeURIComponent(workItemData.projectName);
     const workItemUrl = `https://dev.azure.com/${workItemData.organizationName}/${encodedProjectName}/_workitems/edit/${workItemData.id}/`;
     
-    // Calculate available width for title after ID and colon
-    const titleStartX = x + idTextWidth + colonSpaceWidth;
-    const availableTitleWidth = width - idTextWidth - colonSpaceWidth;
+    // Calculate available width for title after ID+icon and colon
+    const titleStartX = x + idWithIconWidth + colonSpaceWidth;
+    const availableTitleWidth = width - idWithIconWidth - colonSpaceWidth;
     
     // Split title into lines that fit the available width
     const titleLines = doc.splitTextToSize(workItemData.title, availableTitleWidth);
     const totalHeaderHeight = titleLines.length * 8; // 8mm per line for 18pt font
     
-    // Draw yellow background for the entire header (ID + title)
+    // Draw yellow background for the entire header (ID + icon + title)
     doc.setFillColor(255, 255, 0); // Yellow background
     doc.rect(x - 2, y - 6, width + 4, totalHeaderHeight + 4, 'F');
     
     // Reset text color to black for visibility on yellow background
     doc.setTextColor(0, 0, 0);
     
-    // Add the ID part with a link
-    doc.textWithLink(idText, x, y, { url: workItemUrl });
+    // Add the ID and icon as one clickable link
+    doc.textWithLink(idWithIcon, x, y, { url: workItemUrl });
     
     // Add visual indication that it's a link (underline) for Internal template
     if (template.type === PdfTemplateType.INTERNAL) {
       doc.setDrawColor(0, 0, 255);
       doc.setLineWidth(0.2);
-      doc.line(x, y + 1, x + idTextWidth, y + 1);
+      doc.line(x, y + 1, x + idWithIconWidth, y + 1);
       doc.setDrawColor(0, 0, 0);
     }
     
-    // Add colon and space
-    doc.text(colonAndSpace, x + idTextWidth, y);
+    // Add colon and space after the ID and icon
+    doc.text(colonAndSpace, x + idWithIconWidth, y);
     
     // Add title lines with proper wrapping
     let currentY = y;
