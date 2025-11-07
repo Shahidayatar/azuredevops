@@ -365,8 +365,11 @@ export class PdfGenerationService {
       y = 20; // top margin for new page
     }
     
-    // Build the link text
-    const linkText = `• ${linkedItem.title} (#${linkedItem.id})`;
+    // Get the work item type icon
+    const typeIcon = this.getWorkItemTypeIcon(linkedItem.workItemType);
+    
+    // Build the link text with work item type
+    const linkText = `• ${linkedItem.title} (#${linkedItem.id} ${typeIcon})`;
     
     // Build the Azure DevOps work item URL
     const encodedProjectName = encodeURIComponent(workItemData.projectName);
