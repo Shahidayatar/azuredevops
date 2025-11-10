@@ -72,6 +72,12 @@ export class PdfGenerationService {
       cursorY = await this.renderSection(doc, 'Content', fieldsBySection.get('content')!, workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
     }
     
+    // For INTERNAL template only: Render additional text box fields that aren't in the hardcoded content section
+    // This allows printing of work item type-specific fields (e.g., Impact Assessment for Requirements, Repro Steps for Bugs)
+    if (template.type === PdfTemplateType.INTERNAL) {
+      cursorY = await this.renderDynamicContentFields(doc, workItemData, template, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+    }
+    
     // Render relations section (links) if enabled
     if (template.includeLinks && workItemData.links && Object.keys(workItemData.links).length > 0) {
       cursorY = await this.renderRelationsSection(doc, workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
@@ -484,6 +490,166 @@ export class PdfGenerationService {
   }
 
   /**
+   * Render dynamic content fields for Internal template only
+   * This renders ALL text box fields that aren't already in the hardcoded metadata or content sections
+   */
+  private static async renderDynamicContentFields(
+    doc: jsPDF,
+    workItemData: ComprehensiveWorkItemData,
+    template: PdfTemplateConfig,
+    x: number,
+    y: number,
+    width: number,
+    pageHeight: number,
+    bottomMargin: number
+  ): Promise<number> {
+    
+    // Get all fields that are already rendered in metadata or content sections
+    const renderedFields = new Set<string>();
+    
+    // Add metadata fields (fixed list only as user requested)
+    renderedFields.add('System.IterationPath');
+    renderedFields.add('System.AreaPath');
+    renderedFields.add('Microsoft.VSTS.Common.Priority');
+    renderedFields.add('System.Tags');
+    renderedFields.add('System.CreatedBy');
+    renderedFields.add('System.CreatedDate');
+    renderedFields.add('System.ChangedBy');
+    renderedFields.add('System.ChangedDate');
+    
+    // Add fields from the template's content section
+    if (template.fields) {
+      template.fields.forEach(field => {
+        renderedFields.add(field.fieldName);
+      });
+    }
+    
+    // System fields that should never be rendered as content
+    const systemFieldsToSkip = [
+      'System.Id',
+      'System.Title',
+      'System.WorkItemType',
+      'System.State',
+      'System.AssignedTo',
+      'System.Rev',
+      'System.AuthorizedDate',
+      'System.RevisedDate',
+      'System.Watermark',
+      'System.AuthorizedAs',
+      'System.PersonId',
+      'System.BoardColumn',
+      'System.BoardColumnDone',
+      'System.BoardLane',
+      'System.Reason',
+      'System.CommentCount',
+      'System.TeamProject',
+      'System.History',
+      'System.RelatedLinkCount',
+      'System.AttachedFileCount',
+      'System.HyperLinkCount',
+      'System.ExternalLinkCount',
+      'System.RemoteLinkCount',
+      'System.NodeName',
+      'System.AreaId',
+      'System.AreaLevel1',
+      'System.IterationId',
+      'System.IterationLevel1',
+      // VSTS tracking/metadata fields (not content)
+      'Microsoft.VSTS.Common.StateChangeDate',
+      'Microsoft.VSTS.Common.ActivatedDate',
+      'Microsoft.VSTS.Common.ActivatedBy',
+      'Microsoft.VSTS.Common.ResolvedDate',
+      'Microsoft.VSTS.Common.ResolvedBy',
+      'Microsoft.VSTS.Common.ClosedDate',
+      'Microsoft.VSTS.Common.ClosedBy',
+      'Microsoft.VSTS.Common.Severity',
+      'Microsoft.VSTS.Common.BacklogPriority',
+      'Microsoft.VSTS.Common.StackRank',
+      'Microsoft.VSTS.Common.Triage',
+      'Microsoft.VSTS.Common.ValueArea',
+      'Microsoft.VSTS.Scheduling.RemainingWork',
+      'Microsoft.VSTS.Scheduling.CompletedWork',
+      'Microsoft.VSTS.Scheduling.StartDate',
+      'Microsoft.VSTS.Scheduling.FinishDate',
+      'Microsoft.VSTS.Scheduling.TargetDate',
+      'Microsoft.VSTS.Build.IntegrationBuild',
+      'Microsoft.VSTS.Build.FoundIn',
+      // Boolean/checkbox fields (not text content)
+      'Microsoft.VSTS.Common.Blocked',
+      'Microsoft.VSTS.CMMI.Committed',
+      'Microsoft.VSTS.CMMI.Blocked',
+      // CMMI classification fields that are dropdowns/pickers, not text boxes
+      'Microsoft.VSTS.CMMI.RequirementType',
+      'Microsoft.VSTS.CMMI.UserAcceptanceTest'
+    ];
+    
+    // Find all fields with values that haven't been rendered yet
+    const dynamicFields: Array<{ name: string; value: any; isHtml: boolean }> = [];
+    
+    if (workItemData.allFields) {
+      for (const [fieldName, fieldValue] of Object.entries(workItemData.allFields)) {
+        // Skip if already rendered
+        if (renderedFields.has(fieldName)) continue;
+        
+        // Skip system fields
+        if (systemFieldsToSkip.includes(fieldName)) continue;
+        
+        // Skip Microsoft.TeamFoundation.* fields (internal)
+        if (fieldName.startsWith('Microsoft.TeamFoundation.')) continue;
+        
+        // Skip empty values
+        if (fieldValue === undefined || fieldValue === null || fieldValue === '') continue;
+        
+        // Only include string/text fields (HTML text boxes) or specific numeric effort fields
+        const isString = typeof fieldValue === 'string';
+        const isEffortField = fieldName === 'Microsoft.VSTS.Scheduling.Effort' || 
+                             fieldName === 'Microsoft.VSTS.Scheduling.OriginalEstimate';
+        
+        if (!isString && !isEffortField) {
+          // Skip non-string fields (numbers, dates, booleans) unless they're effort fields
+          continue;
+        }
+        
+        // Check if it's an HTML field
+        const isHtml = isString && /<[^>]+>/.test(fieldValue);
+        
+        // Add to dynamic fields
+        dynamicFields.push({
+          name: fieldName,
+          value: fieldValue,
+          isHtml
+        });
+      }
+    }
+    
+    // Render each dynamic field
+    for (const field of dynamicFields) {
+      // Format the field name nicely
+      const displayName = this.formatFieldName(field.name);
+      
+      // Render field label
+      doc.setFontSize(12);
+      doc.setFont("helvetica", "bold");
+      y = this.drawTextBlock(doc, `${displayName}:`, x, y, width, pageHeight, bottomMargin);
+      y += 2;
+      
+      // Render field value
+      doc.setFont("helvetica", "normal");
+      if (field.isHtml) {
+        // Render as rich text with HTML formatting (like Description field)
+        y = await this.renderRichText(doc, String(field.value), x, y, width, pageHeight, bottomMargin);
+      } else {
+        // Render as plain text
+        y = this.drawTextBlock(doc, String(field.value), x, y, width, pageHeight, bottomMargin);
+      }
+      
+      y += 3; // Add spacing after each field
+    }
+    
+    return y;
+  }
+
+  /**
    * Render custom fields section
    */
   private static async renderCustomFieldsSection(
@@ -613,6 +779,11 @@ export class PdfGenerationService {
     // Convert field names like "Custom.MyField" to "My Field"
     const parts = fieldName.split('.');
     let lastPart = parts[parts.length - 1];
+    
+    // Remove "Html" suffix if present (e.g., "ImpactAssessmentHtml" -> "ImpactAssessment")
+    if (lastPart.endsWith('Html')) {
+      lastPart = lastPart.slice(0, -4);
+    }
     
     // Handle common separators first (underscores, hyphens)
     let formatted = lastPart.replace(/[_-]/g, ' ');
