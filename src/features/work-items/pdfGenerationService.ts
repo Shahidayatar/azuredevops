@@ -73,9 +73,9 @@ export class PdfGenerationService {
       cursorY = await this.renderSection(doc, 'Content', fieldsBySection.get('content')!, workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
     }
     
-    // For INTERNAL template only: Render additional text box fields that aren't in the hardcoded content section
+    // For INTERNAL and EXTERNAL templates: Render additional text box fields that aren't in the hardcoded content section
     // This allows printing of work item type-specific fields (e.g., Impact Assessment for Requirements, Repro Steps for Bugs)
-    if (template.type === PdfTemplateType.INTERNAL) {
+    if (template.type === PdfTemplateType.INTERNAL || template.type === PdfTemplateType.EXTERNAL) {
       cursorY = await this.renderDynamicContentFields(doc, workItemData, template, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
     }
     
