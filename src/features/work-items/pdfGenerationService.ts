@@ -4,7 +4,8 @@ import {
   PdfGenerationOptions, 
   PdfTemplateConfig, 
   PdfFieldConfig,
-  PdfTemplateType
+  PdfTemplateType,
+  WorkItemLinks
 } from './types';
 import { generatePdfFilename } from '../../common/utils';
 
@@ -78,8 +79,8 @@ export class PdfGenerationService {
       cursorY = await this.renderDynamicContentFields(doc, workItemData, template, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
     }
     
-    // Render relations section (links) if enabled
-    if (template.includeLinks && workItemData.links && Object.keys(workItemData.links).length > 0) {
+    // Render relations section (links) if enabled and there are actual links
+    if (template.includeLinks && workItemData.links && this.hasActualLinks(workItemData.links)) {
       cursorY = await this.renderRelationsSection(doc, workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
     }
     
@@ -133,6 +134,17 @@ export class PdfGenerationService {
       case 'issue': return '[ISSUE]';
       default: return `[${workItemType.substring(0, 4).toUpperCase()}]`;
     }
+  }
+
+  /**
+   * Check if there are actual work item links (not just empty arrays)
+   */
+  private static hasActualLinks(links: WorkItemLinks): boolean {
+    return !!(
+      (links.parent && links.parent.length > 0) ||
+      (links.children && links.children.length > 0) ||
+      (links.related && links.related.length > 0)
+    );
   }
 
   /**
@@ -260,9 +272,22 @@ export class PdfGenerationService {
     bottomMargin: number
   ): Promise<number> {
     
-    // Always show sections that have configured fields
-    // This ensures fields appear even when empty (showing "(No value set)")
     if (!fields || fields.length === 0) return y;
+    
+    // Filter fields to only include those that actually exist in the work item
+    // For content fields, skip if the field doesn't exist in allFields at all (not just empty)
+    const fieldsToRender = fields.filter(field => {
+      // For metadata section, always show all fields
+      if (sectionTitle === 'Metadata') return true;
+      
+      // For content section, only show fields that exist in the work item type
+      // Check if the field exists in allFields (undefined means the field doesn't exist for this work item type)
+      const fieldValue = workItemData.allFields?.[field.fieldName];
+      return fieldValue !== undefined;
+    });
+    
+    // If no fields to render after filtering, skip the section
+    if (fieldsToRender.length === 0) return y;
     
     // Section title
     doc.setFontSize(14);
@@ -274,8 +299,8 @@ export class PdfGenerationService {
     doc.setFontSize(12);
     doc.setFont("helvetica", "normal");
     
-    // Render each field in the section - now shows all fields, even empty ones
-    for (const field of fields) {
+    // Render each field in the section
+    for (const field of fieldsToRender) {
       const rawValue = this.getFieldValue(workItemData, field);
       
       if (field.renderType === 'richText') {
