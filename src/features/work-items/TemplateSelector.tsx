@@ -188,6 +188,7 @@ export const CustomFieldSelector: React.FC<CustomFieldSelectorProps> = ({
   const [availableContentFields, setAvailableContentFields] = useState<WorkItemField[]>([]);
   const [isLoadingCustomFields, setIsLoadingCustomFields] = useState(false);
   const [currentWorkItemType, setCurrentWorkItemType] = useState<string>('');
+  const [searchQuery, setSearchQuery] = useState<string>('');
 
   useEffect(() => {
     if (templateType === PdfTemplateType.CUSTOM) {
@@ -352,9 +353,44 @@ export const CustomFieldSelector: React.FC<CustomFieldSelectorProps> = ({
         Select Fields to Include:
       </div>
 
+      {/* Search box for filtering fields */}
+      <div style={{ marginBottom: '12px' }}>
+        <input
+          type="text"
+          placeholder="Search fields..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          style={{
+            width: '100%',
+            padding: '6px 10px',
+            fontSize: '13px',
+            border: '1px solid #d1d1d1',
+            borderRadius: '4px',
+            outline: 'none',
+            boxSizing: 'border-box'
+          }}
+          onFocus={(e) => {
+            e.currentTarget.style.borderColor = '#0078d4';
+          }}
+          onBlur={(e) => {
+            e.currentTarget.style.borderColor = '#d1d1d1';
+          }}
+        />
+      </div>
+
       {Array.from(fieldsBySection.entries()).map(([sectionName, fields]) => {
         // Skip the Content section - we'll render dynamic content fields instead
         if (sectionName.toLowerCase() === 'content') {
+          return null;
+        }
+        
+        // Filter fields based on search query
+        const filteredFields = fields.filter(field => 
+          field.displayName.toLowerCase().includes(searchQuery.toLowerCase())
+        );
+        
+        // Don't render the section if no fields match the search
+        if (filteredFields.length === 0) {
           return null;
         }
         
@@ -370,7 +406,7 @@ export const CustomFieldSelector: React.FC<CustomFieldSelectorProps> = ({
               {sectionName}
             </div>
             
-            {fields.map((field) => {
+            {filteredFields.map((field) => {
               const isChecked = selectedFields.includes(field.fieldName);
               const isRequired = field.isRequired;
               
@@ -432,37 +468,55 @@ export const CustomFieldSelector: React.FC<CustomFieldSelectorProps> = ({
             Loading available fields...
           </div>
         ) : availableContentFields.length > 0 ? (
-          availableContentFields.map((field) => {
-            const isChecked = selectedFields.includes(field.referenceName);
-            
-            return (
-              <label
-                key={field.referenceName}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  marginBottom: '4px',
-                  cursor: 'pointer'
-                }}
-              >
-                <input
-                  type="checkbox"
-                  checked={isChecked}
-                  onChange={() => handleFieldToggle(field.referenceName, false)}
-                  style={{
-                    marginRight: '8px',
-                    cursor: 'pointer'
-                  }}
-                />
-                <span style={{
-                  fontSize: '12px',
-                  color: '#323130'
-                }}>
-                  {field.name}
-                </span>
-              </label>
+          (() => {
+            // Filter content fields based on search query
+            const filteredContentFields = availableContentFields.filter(field =>
+              field.name.toLowerCase().includes(searchQuery.toLowerCase())
             );
-          })
+            
+            return filteredContentFields.length > 0 ? (
+              filteredContentFields.map((field) => {
+                const isChecked = selectedFields.includes(field.referenceName);
+                
+                return (
+                  <label
+                    key={field.referenceName}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      marginBottom: '4px',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={isChecked}
+                      onChange={() => handleFieldToggle(field.referenceName, false)}
+                      style={{
+                        marginRight: '8px',
+                        cursor: 'pointer'
+                      }}
+                    />
+                    <span style={{
+                      fontSize: '12px',
+                      color: '#323130'
+                    }}>
+                      {field.name}
+                    </span>
+                  </label>
+                );
+              })
+            ) : (
+              <div style={{ 
+                fontSize: '12px', 
+                color: '#605e5c', 
+                fontStyle: 'italic',
+                padding: '4px 0'
+              }}>
+                No fields match your search
+              </div>
+            );
+          })()
         ) : (
           <div style={{ 
             fontSize: '12px', 
@@ -500,43 +554,63 @@ export const CustomFieldSelector: React.FC<CustomFieldSelectorProps> = ({
             Loading available custom fields...
           </div>
         ) : availableCustomFields.length > 0 ? (
-          <div style={{ maxHeight: '120px', overflowY: 'auto', marginBottom: '8px' }}>
-            {availableCustomFields.map((field) => {
-              const isChecked = selectedCustomFields.includes(field.referenceName);
-              
-              return (
-                <label
-                  key={field.referenceName}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    marginBottom: '4px',
-                    cursor: 'pointer'
-                  }}
-                >
-                  <input
-                    type="checkbox"
-                    checked={isChecked}
-                    onChange={() => handleCustomFieldToggle(field.referenceName)}
-                    style={{
-                      marginRight: '8px'
-                    }}
-                  />
-                  <span style={{
-                    fontSize: '12px',
-                    color: '#323130'
+          (() => {
+            // Filter custom fields based on search query
+            const filteredCustomFields = availableCustomFields.filter(field =>
+              field.name.toLowerCase().includes(searchQuery.toLowerCase())
+            );
+            
+            return (
+              <div style={{ maxHeight: '120px', overflowY: 'auto', marginBottom: '8px' }}>
+                {filteredCustomFields.length > 0 ? (
+                  filteredCustomFields.map((field) => {
+                    const isChecked = selectedCustomFields.includes(field.referenceName);
+                    
+                    return (
+                      <label
+                        key={field.referenceName}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          marginBottom: '4px',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={() => handleCustomFieldToggle(field.referenceName)}
+                          style={{
+                            marginRight: '8px'
+                          }}
+                        />
+                        <span style={{
+                          fontSize: '12px',
+                          color: '#323130'
+                        }}>
+                          {field.name}
+                          {field.description && (
+                            <span style={{ color: '#605e5c', marginLeft: '4px' }}>
+                              ({field.type?.toString() || 'String'})
+                            </span>
+                          )}
+                        </span>
+                      </label>
+                    );
+                  })
+                ) : (
+                  <div style={{ 
+                    fontSize: '12px', 
+                    color: '#605e5c', 
+                    fontStyle: 'italic',
+                    padding: '4px 0'
                   }}>
-                    {field.name}
-                    {field.description && (
-                      <span style={{ color: '#605e5c', marginLeft: '4px' }}>
-                        ({field.type?.toString() || 'String'})
-                      </span>
-                    )}
-                  </span>
-                </label>
-              );
-            })}
-          </div>
+                    No custom fields match your search
+                  </div>
+                )}
+              </div>
+            );
+          })()
         ) : (
           <div style={{ 
             fontSize: '12px', 
