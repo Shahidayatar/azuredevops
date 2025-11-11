@@ -124,16 +124,8 @@ export class PdfGenerationService {
    * Using text instead of emojis for PDF compatibility
    */
   private static getWorkItemTypeIcon(workItemType: string): string {
-    switch (workItemType.toLowerCase()) {
-      case 'user story': return '[US]';
-      case 'bug': return '[BUG]';
-      case 'task': return '[TASK]';
-      case 'epic': return '[EPIC]';
-      case 'feature': return '[FEAT]';
-      case 'test case': return '[TEST]';
-      case 'issue': return '[ISSUE]';
-      default: return `[${workItemType.substring(0, 4).toUpperCase()}]`;
-    }
+    // Return the full work item type name in uppercase inside brackets
+    return `[${workItemType.toUpperCase()}]`;
   }
 
   /**
@@ -161,6 +153,22 @@ export class PdfGenerationService {
     bottomMargin: number
   ): Promise<number> {
     
+    // Add project name FIRST with yellow background
+    doc.setFontSize(14);
+    doc.setFont("helvetica", "normal");
+    const projectText = `Project: ${workItemData.projectName}`;
+    const projectTextHeight = 6; // Approximate height for 14pt font
+    
+    // Draw yellow background for project name
+    doc.setFillColor(255, 255, 0); // Yellow background
+    doc.rect(x - 2, y - 4, width + 4, projectTextHeight + 2, 'F');
+    
+    // Draw project text
+    doc.setTextColor(0, 0, 0);
+    y = this.drawTextBlock(doc, projectText, x, y, width, pageHeight, bottomMargin);
+    y += 6; // Add spacing after project name
+    
+    // NOW add work item ID + Type + Title
     doc.setFontSize(18);
     doc.setFont("helvetica", "bold");
     
@@ -224,21 +232,6 @@ export class PdfGenerationService {
     }
     
     y = currentY + 10; // Add spacing after title
-
-    // Add project name with yellow background
-    doc.setFontSize(14);
-    doc.setFont("helvetica", "normal");
-    const projectText = `Project: ${workItemData.projectName}`;
-    const projectTextHeight = 6; // Approximate height for 14pt font
-    
-    // Draw yellow background for project name
-    doc.setFillColor(255, 255, 0); // Yellow background
-    doc.rect(x - 2, y - 4, width + 4, projectTextHeight + 2, 'F');
-    
-    // Draw project text
-    doc.setTextColor(0, 0, 0);
-    y = this.drawTextBlock(doc, projectText, x, y, width, pageHeight, bottomMargin);
-    y += 6; // Add spacing after project name
 
     // Render header fields - now shows all fields, even empty ones (but skip title since it's in header)
     doc.setFontSize(12);
