@@ -681,3 +681,514 @@ export const CustomFieldSelector: React.FC<CustomFieldSelectorProps> = ({
     </div>
   );
 };
+
+interface TemplateManagementProps {
+  templateType: PdfTemplateType;
+  selectedFields: string[];
+  selectedCustomFields: string[];
+  includeLinks: boolean;
+  includeComments: boolean;
+  includeAttachments: boolean;
+  onLoadTemplate: (template: {
+    selectedFields: string[];
+    selectedCustomFields: string[];
+    includeLinks: boolean;
+    includeComments: boolean;
+    includeAttachments: boolean;
+  }) => void;
+}
+
+/**
+ * Template Management Component
+ * Allows users to save, load, and delete custom template configurations
+ */
+export const TemplateManagement: React.FC<TemplateManagementProps> = ({
+  templateType,
+  selectedFields,
+  selectedCustomFields,
+  includeLinks,
+  includeComments,
+  includeAttachments,
+  onLoadTemplate
+}) => {
+  const [savedTemplates, setSavedTemplates] = useState<import('./templateStorageService').SavedTemplate[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [showSaveDialog, setShowSaveDialog] = useState(false);
+  const [newTemplateName, setNewTemplateName] = useState('');
+  const [saveError, setSaveError] = useState('');
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState('');
+  const [storageService, setStorageService] = useState<import('./templateStorageService').TemplateStorageService | null>(null);
+
+  // Initialize storage service
+  useEffect(() => {
+    const { TemplateStorageService } = require('./templateStorageService');
+    setStorageService(new TemplateStorageService());
+  }, []);
+
+  // Load saved templates on mount
+  useEffect(() => {
+    if (templateType === PdfTemplateType.CUSTOM && storageService) {
+      loadSavedTemplates();
+    }
+  }, [templateType, storageService]);
+
+  const loadSavedTemplates = async () => {
+    if (!storageService) return;
+    
+    try {
+      setIsLoading(true);
+      const templates = await storageService.getSavedTemplates();
+      setSavedTemplates(templates);
+    } catch (error) {
+      console.error('Failed to load saved templates:', error);
+      showMessage('Failed to load saved templates', true);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleSaveTemplate = async () => {
+    if (!storageService) return;
+    
+    if (!newTemplateName.trim()) {
+      setSaveError('Please enter a template name');
+      return;
+    }
+
+    try {
+      setIsLoading(true);
+      setSaveError('');
+      
+      const newTemplate = await storageService.saveTemplate({
+        name: newTemplateName.trim(),
+        selectedFields: [...selectedFields],
+        includeComments,
+        includeLinks,
+        includeAttachments
+      });
+      
+      // Reload templates
+      await loadSavedTemplates();
+      
+      // Close dialog and reset
+      setShowSaveDialog(false);
+      setNewTemplateName('');
+      showMessage(`Template "${newTemplate.name}" saved successfully!`, false);
+      
+      // Track telemetry
+      TelemetryAPI.trackFeatureUsage('Template Management', 'template-saved', {
+        templateName: newTemplate.name,
+        fieldCount: selectedFields.length,
+        customFieldCount: selectedCustomFields.length,
+        includeLinks,
+        includeComments,
+        includeAttachments
+      });
+    } catch (error: any) {
+      console.error('Failed to save template:', error);
+      setSaveError(error.message || 'Failed to save template');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleLoadTemplate = async (templateId: string) => {
+    if (!storageService) return;
+    
+    try {
+      const template = await storageService.getTemplate(templateId);
+      if (!template) {
+        showMessage('Template not found', true);
+        return;
+      }
+      
+      // Apply template settings
+      onLoadTemplate({
+        selectedFields: template.selectedFields,
+        selectedCustomFields: [], // Custom fields are saved in selectedFields
+        includeLinks: template.includeLinks,
+        includeComments: template.includeComments,
+        includeAttachments: template.includeAttachments
+      });
+      
+      showMessage(`Template "${template.name}" loaded!`, false);
+      
+      // Track telemetry
+      TelemetryAPI.trackFeatureUsage('Template Management', 'template-loaded', {
+        templateId: template.id,
+        templateName: template.name
+      });
+    } catch (error) {
+      console.error('Failed to load template:', error);
+      showMessage('Failed to load template', true);
+    }
+  };
+
+  const handleDeleteTemplate = async (templateId: string, templateName: string) => {
+    if (!storageService) return;
+    
+    try {
+      setIsLoading(true);
+      await storageService.deleteTemplate(templateId);
+      await loadSavedTemplates();
+      setDeleteConfirmId(null);
+      showMessage(`Template "${templateName}" deleted`, false);
+      
+      // Track telemetry
+      TelemetryAPI.trackFeatureUsage('Template Management', 'template-deleted', {
+        templateId,
+        templateName
+      });
+    } catch (error) {
+      console.error('Failed to delete template:', error);
+      showMessage('Failed to delete template', true);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const showMessage = (message: string, isError: boolean) => {
+    if (isError) {
+      setSaveError(message);
+      setTimeout(() => setSaveError(''), 5000);
+    } else {
+      setSuccessMessage(message);
+      setTimeout(() => setSuccessMessage(''), 5000);
+    }
+  };
+
+  if (templateType !== PdfTemplateType.CUSTOM) {
+    return null;
+  }
+
+  return (
+    <div style={{
+      marginTop: '12px',
+      padding: '12px',
+      border: '1px solid #edebe9',
+      borderRadius: '4px',
+      backgroundColor: '#faf9f8'
+    }}>
+      <div style={{
+        fontSize: '14px',
+        fontWeight: '600',
+        marginBottom: '12px',
+        color: '#323130'
+      }}>
+        📂 Template Management
+      </div>
+
+      {/* Success/Error Messages */}
+      {successMessage && (
+        <div style={{
+          padding: '8px 12px',
+          marginBottom: '12px',
+          backgroundColor: '#dff6dd',
+          border: '1px solid #107c10',
+          borderRadius: '4px',
+          fontSize: '12px',
+          color: '#107c10'
+        }}>
+          ✓ {successMessage}
+        </div>
+      )}
+      
+      {saveError && (
+        <div style={{
+          padding: '8px 12px',
+          marginBottom: '12px',
+          backgroundColor: '#fde7e9',
+          border: '1px solid #d13438',
+          borderRadius: '4px',
+          fontSize: '12px',
+          color: '#d13438'
+        }}>
+          ✗ {saveError}
+        </div>
+      )}
+
+      {/* Save Template Button */}
+      <button
+        onClick={() => setShowSaveDialog(true)}
+        disabled={isLoading || selectedFields.length === 0}
+        style={{
+          width: '100%',
+          padding: '8px 12px',
+          marginBottom: '12px',
+          backgroundColor: selectedFields.length === 0 ? '#f3f2f1' : '#0078d4',
+          color: selectedFields.length === 0 ? '#a19f9d' : '#ffffff',
+          border: 'none',
+          borderRadius: '4px',
+          fontSize: '13px',
+          fontWeight: '600',
+          cursor: selectedFields.length === 0 ? 'not-allowed' : 'pointer',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: '6px'
+        }}
+        onMouseEnter={(e) => {
+          if (selectedFields.length > 0) {
+            e.currentTarget.style.backgroundColor = '#106ebe';
+          }
+        }}
+        onMouseLeave={(e) => {
+          if (selectedFields.length > 0) {
+            e.currentTarget.style.backgroundColor = '#0078d4';
+          }
+        }}
+      >
+        <span>💾</span>
+        <span>Save Current Configuration</span>
+      </button>
+
+      {/* Save Dialog */}
+      {showSaveDialog && (
+        <div style={{
+          marginBottom: '12px',
+          padding: '12px',
+          backgroundColor: '#ffffff',
+          border: '1px solid #d1d1d1',
+          borderRadius: '4px'
+        }}>
+          <div style={{
+            fontSize: '13px',
+            fontWeight: '600',
+            marginBottom: '8px',
+            color: '#323130'
+          }}>
+            Save Template
+          </div>
+          
+          <input
+            type="text"
+            placeholder="Enter template name..."
+            value={newTemplateName}
+            onChange={(e) => {
+              setNewTemplateName(e.target.value);
+              setSaveError('');
+            }}
+            onKeyPress={(e) => {
+              if (e.key === 'Enter') {
+                handleSaveTemplate();
+              }
+            }}
+            style={{
+              width: '100%',
+              padding: '6px 10px',
+              fontSize: '13px',
+              border: '1px solid #d1d1d1',
+              borderRadius: '4px',
+              marginBottom: '8px',
+              boxSizing: 'border-box'
+            }}
+            autoFocus
+          />
+          
+          <div style={{
+            fontSize: '11px',
+            color: '#605e5c',
+            marginBottom: '8px'
+          }}>
+            Saving: {selectedFields.length} field(s), 
+            {includeLinks && ' Links,'}
+            {includeComments && ' Comments,'}
+            {includeAttachments && ' Attachments'}
+          </div>
+          
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <button
+              onClick={handleSaveTemplate}
+              disabled={isLoading || !newTemplateName.trim()}
+              style={{
+                flex: 1,
+                padding: '6px 12px',
+                backgroundColor: '#107c10',
+                color: '#ffffff',
+                border: 'none',
+                borderRadius: '4px',
+                fontSize: '12px',
+                fontWeight: '600',
+                cursor: isLoading || !newTemplateName.trim() ? 'not-allowed' : 'pointer',
+                opacity: isLoading || !newTemplateName.trim() ? 0.6 : 1
+              }}
+            >
+              {isLoading ? 'Saving...' : 'Save'}
+            </button>
+            
+            <button
+              onClick={() => {
+                setShowSaveDialog(false);
+                setNewTemplateName('');
+                setSaveError('');
+              }}
+              disabled={isLoading}
+              style={{
+                flex: 1,
+                padding: '6px 12px',
+                backgroundColor: '#ffffff',
+                color: '#323130',
+                border: '1px solid #d1d1d1',
+                borderRadius: '4px',
+                fontSize: '12px',
+                fontWeight: '600',
+                cursor: 'pointer'
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Saved Templates List */}
+      <div style={{
+        fontSize: '12px',
+        fontWeight: '600',
+        marginBottom: '8px',
+        color: '#605e5c'
+      }}>
+        Saved Templates ({savedTemplates.length}):
+      </div>
+      
+      {isLoading && savedTemplates.length === 0 ? (
+        <div style={{
+          padding: '12px',
+          textAlign: 'center',
+          fontSize: '12px',
+          color: '#605e5c',
+          fontStyle: 'italic'
+        }}>
+          Loading templates...
+        </div>
+      ) : savedTemplates.length === 0 ? (
+        <div style={{
+          padding: '12px',
+          textAlign: 'center',
+          fontSize: '12px',
+          color: '#605e5c',
+          fontStyle: 'italic'
+        }}>
+          No saved templates. Save your current configuration to get started!
+        </div>
+      ) : (
+        <div style={{
+          maxHeight: '200px',
+          overflowY: 'auto',
+          border: '1px solid #edebe9',
+          borderRadius: '4px',
+          backgroundColor: '#ffffff'
+        }}>
+          {savedTemplates.map((template) => (
+            <div
+              key={template.id}
+              style={{
+                padding: '10px 12px',
+                borderBottom: '1px solid #edebe9',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center'
+              }}
+            >
+              <div style={{ flex: 1 }}>
+                <div style={{
+                  fontSize: '13px',
+                  fontWeight: '600',
+                  color: '#323130',
+                  marginBottom: '2px'
+                }}>
+                  {template.name}
+                </div>
+                <div style={{
+                  fontSize: '11px',
+                  color: '#605e5c'
+                }}>
+                  {template.selectedFields.length} fields • 
+                  {new Date(template.createdDate).toLocaleDateString()}
+                </div>
+              </div>
+              
+              <div style={{ display: 'flex', gap: '6px' }}>
+                {deleteConfirmId === template.id ? (
+                  <>
+                    <button
+                      onClick={() => handleDeleteTemplate(template.id, template.name)}
+                      disabled={isLoading}
+                      style={{
+                        padding: '4px 10px',
+                        fontSize: '11px',
+                        backgroundColor: '#d13438',
+                        color: '#ffffff',
+                        border: 'none',
+                        borderRadius: '3px',
+                        cursor: 'pointer',
+                        fontWeight: '600'
+                      }}
+                      title="Confirm delete"
+                    >
+                      Confirm
+                    </button>
+                    <button
+                      onClick={() => setDeleteConfirmId(null)}
+                      disabled={isLoading}
+                      style={{
+                        padding: '4px 10px',
+                        fontSize: '11px',
+                        backgroundColor: '#ffffff',
+                        color: '#323130',
+                        border: '1px solid #d1d1d1',
+                        borderRadius: '3px',
+                        cursor: 'pointer'
+                      }}
+                      title="Cancel"
+                    >
+                      Cancel
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      onClick={() => handleLoadTemplate(template.id)}
+                      disabled={isLoading}
+                      style={{
+                        padding: '4px 10px',
+                        fontSize: '11px',
+                        backgroundColor: '#0078d4',
+                        color: '#ffffff',
+                        border: 'none',
+                        borderRadius: '3px',
+                        cursor: 'pointer',
+                        fontWeight: '600'
+                      }}
+                      title="Load this template"
+                    >
+                      Load
+                    </button>
+                    <button
+                      onClick={() => setDeleteConfirmId(template.id)}
+                      disabled={isLoading}
+                      style={{
+                        padding: '4px 10px',
+                        fontSize: '11px',
+                        backgroundColor: '#ffffff',
+                        color: '#d13438',
+                        border: '1px solid #d13438',
+                        borderRadius: '3px',
+                        cursor: 'pointer',
+                        fontWeight: '600'
+                      }}
+                      title="Delete this template"
+                    >
+                      Delete
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};

@@ -1,0 +1,202 @@
+/**
+ * Interface for saved template configuration
+ */
+export interface SavedTemplate {
+  id: string; // Unique identifier (timestamp-based)
+  name: string; // User-provided name
+  selectedFields: string[]; // Array of field names
+  includeComments: boolean; // Whether to include comments/discussion
+  includeLinks: boolean; // Whether to include related work items
+  includeAttachments: boolean; // Whether to include attachments
+  workItemType?: string; // Optional: work item type this template was created for
+  createdDate: Date; // When the template was saved
+  modifiedDate: Date; // When the template was last modified
+}
+
+/**
+ * Service for managing saved PDF templates using browser localStorage
+ */
+export class TemplateStorageService {
+  private static readonly STORAGE_KEY = "azuredevops-pdf-templates";
+
+  /**
+   * Get all saved templates from localStorage
+   */
+  async getSavedTemplates(): Promise<SavedTemplate[]> {
+    try {
+      const stored = localStorage.getItem(TemplateStorageService.STORAGE_KEY);
+      if (!stored) {
+        return [];
+      }
+
+      const parsed = JSON.parse(stored);
+      
+      // Convert date strings back to Date objects
+      const templates = parsed.map((template: any) => ({
+        ...template,
+        createdDate: new Date(template.createdDate),
+        modifiedDate: new Date(template.modifiedDate)
+      }));
+
+      return templates;
+    } catch (error) {
+      console.error("Error loading templates:", error);
+      return [];
+    }
+  }
+
+  /**
+   * Save a new template to localStorage
+   */
+  async saveTemplate(template: Omit<SavedTemplate, "id" | "createdDate" | "modifiedDate">): Promise<SavedTemplate> {
+    try {
+      // Get existing templates
+      const existingTemplates = await this.getSavedTemplates();
+      
+      // Check if template name already exists
+      const nameExists = existingTemplates.some(
+        t => t.name.toLowerCase() === template.name.toLowerCase()
+      );
+      if (nameExists) {
+        throw new Error(`A template with the name "${template.name}" already exists`);
+      }
+
+      // Create new template with ID and timestamps
+      const newTemplate: SavedTemplate = {
+        ...template,
+        id: `template_${Date.now()}`, // Unique ID based on timestamp
+        createdDate: new Date(),
+        modifiedDate: new Date(),
+      };
+
+      // Add to templates array
+      const updatedTemplates = [...existingTemplates, newTemplate];
+
+      // Save to localStorage
+      localStorage.setItem(
+        TemplateStorageService.STORAGE_KEY,
+        JSON.stringify(updatedTemplates)
+      );
+
+      return newTemplate;
+    } catch (error: any) {
+      console.error("Error saving template:", error);
+      if (error.message?.includes("already exists")) {
+        throw error; // Re-throw validation errors
+      }
+      throw new Error("Failed to save template");
+    }
+  }
+
+  /**
+   * Update an existing template in localStorage
+   */
+  async updateTemplate(templateId: string, updates: Partial<Omit<SavedTemplate, "id" | "createdDate">>): Promise<SavedTemplate> {
+    try {
+      // Get existing templates
+      const existingTemplates = await this.getSavedTemplates();
+      
+      // Find the template to update
+      const templateIndex = existingTemplates.findIndex(t => t.id === templateId);
+      if (templateIndex === -1) {
+        throw new Error("Template not found");
+      }
+
+      // Check if new name conflicts with another template
+      if (updates.name) {
+        const nameExists = existingTemplates.some(
+          t => t.id !== templateId && t.name.toLowerCase() === updates.name!.toLowerCase()
+        );
+        if (nameExists) {
+          throw new Error(`A template with the name "${updates.name}" already exists`);
+        }
+      }
+
+      // Update the template
+      const updatedTemplate: SavedTemplate = {
+        ...existingTemplates[templateIndex],
+        ...updates,
+        modifiedDate: new Date(),
+      };
+
+      existingTemplates[templateIndex] = updatedTemplate;
+
+      // Save to localStorage
+      localStorage.setItem(
+        TemplateStorageService.STORAGE_KEY,
+        JSON.stringify(existingTemplates)
+      );
+
+      return updatedTemplate;
+    } catch (error: any) {
+      console.error("Error updating template:", error);
+      if (error.message?.includes("already exists") || error.message?.includes("not found")) {
+        throw error; // Re-throw validation errors
+      }
+      throw new Error("Failed to update template");
+    }
+  }
+
+  /**
+   * Delete a saved template from localStorage
+   */
+  async deleteTemplate(templateId: string): Promise<void> {
+    try {
+      // Get existing templates
+      const existingTemplates = await this.getSavedTemplates();
+      
+      // Filter out the template to delete
+      const updatedTemplates = existingTemplates.filter(t => t.id !== templateId);
+
+      // Check if template was found
+      if (updatedTemplates.length === existingTemplates.length) {
+        throw new Error("Template not found");
+      }
+
+      // Save to localStorage
+      if (updatedTemplates.length > 0) {
+        localStorage.setItem(
+          TemplateStorageService.STORAGE_KEY,
+          JSON.stringify(updatedTemplates)
+        );
+      } else {
+        // Remove the key if no templates left
+        localStorage.removeItem(TemplateStorageService.STORAGE_KEY);
+      }
+    } catch (error: any) {
+      console.error("Error deleting template:", error);
+      if (error.message?.includes("not found")) {
+        throw error; // Re-throw validation errors
+      }
+      throw new Error("Failed to delete template");
+    }
+  }
+
+  /**
+   * Get a specific template by ID
+   */
+  async getTemplate(templateId: string): Promise<SavedTemplate | null> {
+    try {
+      const templates = await this.getSavedTemplates();
+      return templates.find(t => t.id === templateId) || null;
+    } catch (error) {
+      console.error("Error getting template:", error);
+      throw new Error("Failed to get template");
+    }
+  }
+
+  /**
+   * Check if a template name already exists
+   */
+  async templateNameExists(name: string, excludeId?: string): Promise<boolean> {
+    try {
+      const templates = await this.getSavedTemplates();
+      return templates.some(
+        t => t.name.toLowerCase() === name.toLowerCase() && t.id !== excludeId
+      );
+    } catch (error) {
+      console.error("Error checking template name:", error);
+      return false;
+    }
+  }
+}

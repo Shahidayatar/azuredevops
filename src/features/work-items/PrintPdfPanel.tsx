@@ -3,7 +3,7 @@ import { PdfTemplateType } from "./types";
 import { FieldConfigurationService } from "./fieldConfigurationService";
 import { WorkItemService } from "./services";
 import { PdfGenerationService } from "./pdfGenerationService";
-import { TemplateSelector, CustomFieldSelector } from "./TemplateSelector";
+import { TemplateSelector, CustomFieldSelector, TemplateManagement } from "./TemplateSelector";
 import { TelemetryAPI, QuickTelemetry } from "../../telemetry";
 
 export const PrintPdfPanel: React.FC = () => {
@@ -168,6 +168,23 @@ export const PrintPdfPanel: React.FC = () => {
         onIncludeLinksChange={setIncludeLinks}
         onIncludeCommentsChange={setIncludeComments}
         onIncludeAttachmentsChange={setIncludeAttachments}
+      />
+
+      <TemplateManagement
+        templateType={selectedTemplate}
+        selectedFields={customSelectedFields}
+        selectedCustomFields={selectedCustomFields}
+        includeLinks={includeLinks}
+        includeComments={includeComments}
+        includeAttachments={includeAttachments}
+        onLoadTemplate={(template) => {
+          // Apply loaded template configuration
+          setCustomSelectedFields(template.selectedFields);
+          setSelectedCustomFields(template.selectedCustomFields);
+          setIncludeLinks(template.includeLinks);
+          setIncludeComments(template.includeComments);
+          setIncludeAttachments(template.includeAttachments);
+        }}
       />
 
       <div style={{ 
