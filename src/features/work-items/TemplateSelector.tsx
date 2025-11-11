@@ -185,6 +185,7 @@ export const CustomFieldSelector: React.FC<CustomFieldSelectorProps> = ({
   onIncludeAttachmentsChange
 }) => {
   const [availableCustomFields, setAvailableCustomFields] = useState<WorkItemField[]>([]);
+  const [availableContentFields, setAvailableContentFields] = useState<WorkItemField[]>([]);
   const [isLoadingCustomFields, setIsLoadingCustomFields] = useState(false);
   const [currentWorkItemType, setCurrentWorkItemType] = useState<string>('');
 
@@ -206,9 +207,72 @@ export const CustomFieldSelector: React.FC<CustomFieldSelectorProps> = ({
       // Get custom fields only for the current work item type
       const fields = await getAvailableCustomFields(workItemType);
       setAvailableCustomFields(fields);
+      
+      // Get dynamic content fields for this work item type (Description, Repro Steps, Impact Assessment, etc.)
+      const { getWorkItemTypeFields } = await import('../../common/api');
+      const allFields = await getWorkItemTypeFields(workItemType);
+      
+      // Filter to only include content fields (HTML/String types)
+      // Exclude metadata, system tracking fields, and hardcoded Internal template fields
+      const contentFields = allFields.filter(field => {
+        const refName = field.referenceName;
+        const fieldType = (field.type?.toString() || '').toLowerCase();
+        
+        // Skip metadata fields (already in Metadata section)
+        const metadataFields = [
+          'System.IterationPath', 'System.AreaPath', 'Microsoft.VSTS.Common.Priority',
+          'System.Tags', 'System.CreatedBy', 'System.CreatedDate',
+          'System.ChangedBy', 'System.ChangedDate', 'System.State', 
+          'System.AssignedTo', 'System.Title', 'System.Id', 'System.WorkItemType'
+        ];
+        if (metadataFields.includes(refName)) {
+          return false;
+        }
+        
+        // Include System.Description if it exists
+        if (refName === 'System.Description') {
+          return true;
+        }
+        
+        // Include Microsoft.VSTS.* content fields that are HTML content
+        // These are work item type specific fields like ReproSteps, ImpactAssessment, AcceptanceCriteria, etc.
+        if (refName.startsWith('Microsoft.VSTS.')) {
+          // Skip fields that are clearly not content fields (numeric/date fields)
+          const skipFields = [
+            'Microsoft.VSTS.Common.Priority',
+            'Microsoft.VSTS.Common.Severity',
+            'Microsoft.VSTS.Common.StackRank',
+            'Microsoft.VSTS.Common.BacklogPriority',
+            'Microsoft.VSTS.Scheduling.StoryPoints',
+            'Microsoft.VSTS.Scheduling.Effort',
+            'Microsoft.VSTS.Scheduling.RemainingWork',
+            'Microsoft.VSTS.Scheduling.CompletedWork',
+            'Microsoft.VSTS.Scheduling.OriginalEstimate',
+            'Microsoft.VSTS.Common.StateChangeDate',
+            'Microsoft.VSTS.Common.ActivatedDate',
+            'Microsoft.VSTS.Common.ResolvedDate',
+            'Microsoft.VSTS.Common.ClosedDate',
+            'Microsoft.VSTS.Common.ActivatedBy',
+            'Microsoft.VSTS.Common.ResolvedBy',
+            'Microsoft.VSTS.Common.ClosedBy'
+          ];
+          if (skipFields.includes(refName)) {
+            return false;
+          }
+          
+          // Include ALL remaining Microsoft.VSTS.* fields - they are likely content fields
+          // This ensures we catch ReproSteps, ImpactAssessment, SystemInfo, Symptom, etc.
+          return true;
+        }
+        
+        return false;
+      });
+      
+      setAvailableContentFields(contentFields);
     } catch (error) {
       console.error('Failed to load available custom fields:', error);
       setAvailableCustomFields([]);
+      setAvailableContentFields([]);
     } finally {
       setIsLoadingCustomFields(false);
     }
@@ -288,57 +352,128 @@ export const CustomFieldSelector: React.FC<CustomFieldSelectorProps> = ({
         Select Fields to Include:
       </div>
 
-      {Array.from(fieldsBySection.entries()).map(([sectionName, fields]) => (
-        <div key={sectionName} style={{ marginBottom: '12px' }}>
-          <div style={{
-            fontSize: '12px',
-            fontWeight: '600',
-            marginBottom: '6px',
-            color: '#605e5c',
-            textTransform: 'capitalize'
-          }}>
-            {sectionName}
+      {Array.from(fieldsBySection.entries()).map(([sectionName, fields]) => {
+        // Skip the Content section - we'll render dynamic content fields instead
+        if (sectionName.toLowerCase() === 'content') {
+          return null;
+        }
+        
+        return (
+          <div key={sectionName} style={{ marginBottom: '12px' }}>
+            <div style={{
+              fontSize: '12px',
+              fontWeight: '600',
+              marginBottom: '6px',
+              color: '#605e5c',
+              textTransform: 'capitalize'
+            }}>
+              {sectionName}
+            </div>
+            
+            {fields.map((field) => {
+              const isChecked = selectedFields.includes(field.fieldName);
+              const isRequired = field.isRequired;
+              
+              return (
+                <label
+                  key={field.fieldName}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    marginBottom: '4px',
+                    cursor: isRequired ? 'not-allowed' : 'pointer',
+                    opacity: isRequired ? 0.7 : 1
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={isChecked}
+                    onChange={() => handleFieldToggle(field.fieldName, isRequired)}
+                    disabled={isRequired}
+                    style={{
+                      marginRight: '8px',
+                      cursor: isRequired ? 'not-allowed' : 'pointer'
+                    }}
+                  />
+                  <span style={{
+                    fontSize: '12px',
+                    color: '#323130'
+                  }}>
+                    {field.displayName}
+                    {isRequired && (
+                      <span style={{ color: '#d13438', marginLeft: '4px' }}>*</span>
+                    )}
+                  </span>
+                </label>
+              );
+            })}
           </div>
-          
-          {fields.map((field) => {
-            const isChecked = selectedFields.includes(field.fieldName);
-            const isRequired = field.isRequired;
+        );
+      })}
+      
+      {/* Dynamic Content Fields Section (based on work item type) */}
+      <div style={{ marginBottom: '12px' }}>
+        <div style={{
+          fontSize: '12px',
+          fontWeight: '600',
+          marginBottom: '6px',
+          color: '#605e5c'
+        }}>
+          Content
+        </div>
+        
+        {isLoadingCustomFields ? (
+          <div style={{ 
+            fontSize: '12px', 
+            color: '#605e5c', 
+            fontStyle: 'italic',
+            padding: '8px 0'
+          }}>
+            Loading available fields...
+          </div>
+        ) : availableContentFields.length > 0 ? (
+          availableContentFields.map((field) => {
+            const isChecked = selectedFields.includes(field.referenceName);
             
             return (
               <label
-                key={field.fieldName}
+                key={field.referenceName}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
                   marginBottom: '4px',
-                  cursor: isRequired ? 'not-allowed' : 'pointer',
-                  opacity: isRequired ? 0.7 : 1
+                  cursor: 'pointer'
                 }}
               >
                 <input
                   type="checkbox"
                   checked={isChecked}
-                  onChange={() => handleFieldToggle(field.fieldName, isRequired)}
-                  disabled={isRequired}
+                  onChange={() => handleFieldToggle(field.referenceName, false)}
                   style={{
                     marginRight: '8px',
-                    cursor: isRequired ? 'not-allowed' : 'pointer'
+                    cursor: 'pointer'
                   }}
                 />
                 <span style={{
                   fontSize: '12px',
                   color: '#323130'
                 }}>
-                  {field.displayName}
-                  {isRequired && (
-                    <span style={{ color: '#d13438', marginLeft: '4px' }}>*</span>
-                  )}
+                  {field.name}
                 </span>
               </label>
             );
-          })}
-        </div>
-      ))}
+          })
+        ) : (
+          <div style={{ 
+            fontSize: '12px', 
+            color: '#605e5c', 
+            fontStyle: 'italic',
+            padding: '4px 0'
+          }}>
+            No content fields available for {currentWorkItemType || 'this work item type'}
+          </div>
+        )}
+      </div>
 
       {/* Custom Fields Section */}
       <div style={{
