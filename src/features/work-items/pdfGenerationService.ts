@@ -460,24 +460,72 @@ export class PdfGenerationService {
     bottomMargin: number
   ): Promise<number> {
     
+    // Section title
     doc.setFontSize(14);
     doc.setFont("helvetica", "bold");
-    y = this.drawTextBlock(doc, "Discussion/Comments", x, y, width, pageHeight, bottomMargin);
-    y += 2;
-    
-    doc.setFontSize(12);
-    doc.setFont("helvetica", "normal");
+    y = this.drawTextBlock(doc, "Discussion", x, y, width, pageHeight, bottomMargin);
+    y += 4;
     
     const comments = workItemData.comments!;
     
     for (const comment of comments) {
-      const commentHeader = `${comment.createdBy.displayName} - ${comment.createdDate.toLocaleDateString()}:`;
-      y = this.drawTextBlock(doc, commentHeader, x, y, width, pageHeight, bottomMargin);
-      y = await this.renderRichText(doc, comment.text, x + 4, y, width - 4, pageHeight, bottomMargin);
+      // Check if we need a new page
+      if (y > pageHeight - bottomMargin - 40) {
+        doc.addPage();
+        y = 20;
+      }
+      
+      // Comment header (user name and date)
+      doc.setFontSize(10);
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(0, 0, 0);
+      
+      // Extract author name
+      const userName = comment.createdBy?.displayName || 'Unknown User';
+      const userNameWidth = doc.getTextWidth(userName);
+      doc.text(userName, x, y);
+      
+      // Date in gray next to the name
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(100, 100, 100); // Gray
+      const commentDate = comment.createdDate || new Date();
+      const formattedDate = new Date(commentDate).toLocaleString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
+      });
+      doc.text(` • ${formattedDate}`, x + userNameWidth, y);
+      y += 4;
+      
+      // Separator line
+      doc.setDrawColor(220, 220, 220);
+      doc.setLineWidth(0.3);
+      doc.line(x, y, x + width, y);
       y += 3;
+      
+      // Comment text (preserve HTML formatting)
+      doc.setFontSize(10);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(0, 0, 0); // Black
+      
+      if (comment.text && comment.text.trim()) {
+        y = await this.renderRichText(doc, comment.text, x + 4, y, width - 8, pageHeight, bottomMargin);
+      } else {
+        y = this.drawTextBlock(doc, "(No comment text)", x + 4, y, width - 8, pageHeight, bottomMargin);
+      }
+      
+      y += 2;
+      
+      y += 4; // Space between comments
     }
     
-    return y + 3;
+    // Reset text color
+    doc.setTextColor(0, 0, 0);
+    
+    return y + 2;
   }
 
   /**

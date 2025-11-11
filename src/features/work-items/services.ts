@@ -142,8 +142,17 @@ export class WorkItemService {
       workItemData.attachments = [];
     }
     
-    // For comments - skip for now as requested by user
-    workItemData.comments = [];
+    // Fetch comments (discussion) if enabled
+    if (effectiveConfig.includeComments) {
+      try {
+        workItemData.comments = await this.getWorkItemComments(workItemId, projectName);
+      } catch (error) {
+        console.warn('Failed to fetch work item comments:', error);
+        workItemData.comments = [];
+      }
+    } else {
+      workItemData.comments = [];
+    }
     
     return workItemData;
   }
@@ -267,6 +276,60 @@ export class WorkItemService {
     }
     
     return attachments;
+  }
+
+  /**
+   * Fetch work item comments (discussion)
+   */
+  private static async getWorkItemComments(workItemId: number, projectName: string): Promise<WorkItemCommentType[]> {
+    const client = getClient(WorkItemTrackingRestClient);
+    
+    try {
+      // Fetch comments for the work item
+      const commentsResult = await client.getComments(workItemId, projectName);
+      
+      const comments: WorkItemCommentType[] = [];
+      
+      if (commentsResult && commentsResult.comments) {
+        for (const comment of commentsResult.comments) {
+          // The API returns WorkItemComment objects with specific properties
+          const commentData = comment as any; // Cast to any to access properties safely
+          
+          // Debug: log the raw comment to see its structure
+          console.log('Raw comment data:', commentData);
+          
+          // Extract author - check multiple possible property names
+          const authorDisplayName = commentData.createdBy?.displayName || 
+                                   commentData.revisedBy?.displayName ||
+                                   commentData.createdBy?.name ||
+                                   commentData.revisedBy?.name ||
+                                   'Unknown';
+          
+          // Extract date - use revisedDate if available, otherwise createdDate
+          const commentDate = commentData.revisedDate || commentData.createdDate || new Date();
+          
+          comments.push({
+            id: commentData.id || 0,
+            text: commentData.text || '',
+            createdBy: {
+              displayName: authorDisplayName,
+              uniqueName: commentData.createdBy?.uniqueName || commentData.revisedBy?.uniqueName || ''
+            },
+            createdDate: new Date(commentDate),
+            modifiedBy: commentData.modifiedBy ? {
+              displayName: commentData.modifiedBy.displayName || 'Unknown',
+              uniqueName: commentData.modifiedBy.uniqueName || ''
+            } : undefined,
+            modifiedDate: commentData.modifiedDate ? new Date(commentData.modifiedDate) : undefined
+          });
+        }
+      }
+      
+      return comments;
+    } catch (error) {
+      console.warn('Failed to fetch comments:', error);
+      return [];
+    }
   }
 
   /**

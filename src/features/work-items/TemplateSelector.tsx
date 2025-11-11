@@ -655,7 +655,7 @@ export const CustomFieldSelector: React.FC<CustomFieldSelectorProps> = ({
             onChange={(e) => onIncludeCommentsChange?.(e.target.checked)}
             style={{ marginRight: '8px' }}
           />
-          <span style={{ fontSize: '12px', color: '#323130' }}>Include Comments</span>
+          <span style={{ fontSize: '12px', color: '#323130' }}>Include Discussion</span>
         </label>
         
         <label style={{ display: 'flex', alignItems: 'center', marginBottom: '4px', cursor: 'pointer' }}>
