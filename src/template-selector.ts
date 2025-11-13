@@ -66,7 +66,7 @@ SDK.ready().then(async () => {
     if (!selectedTemplate) return;
     
     // Show generating state
-    exportButton.textContent = 'Generating...';
+    exportButton.textContent = 'Generating PDF...';
     exportButton.disabled = true;
     cancelButton.disabled = true;
     
@@ -76,6 +76,28 @@ SDK.ready().then(async () => {
       customTemplateId: selectedCustomTemplateId,
       timestamp: Date.now()
     }));
+    
+    // Wait for completion signal or timeout
+    const waitForCompletion = new Promise<void>((resolve) => {
+      let attempts = 0;
+      const maxAttempts = 300; // 30 seconds max
+      
+      const checkInterval = setInterval(() => {
+        attempts++;
+        const completed = localStorage.getItem('pdf-generation-complete');
+        
+        if (completed) {
+          clearInterval(checkInterval);
+          localStorage.removeItem('pdf-generation-complete');
+          resolve();
+        } else if (attempts >= maxAttempts) {
+          clearInterval(checkInterval);
+          resolve();
+        }
+      }, 100);
+    });
+    
+    await waitForCompletion;
     
     // Close dialog
     const config = SDK.getConfiguration();

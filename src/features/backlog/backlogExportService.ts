@@ -400,6 +400,9 @@ export class BacklogExportService {
         templateType
       );
       
+      // Signal completion to dialog
+      localStorage.setItem('pdf-generation-complete', 'true');
+      
       const generationTime = Date.now() - startTime;
       
       if (result.success) {
@@ -434,6 +437,9 @@ export class BacklogExportService {
       
     } catch (error) {
       console.error('Failed to export work item to PDF:', error);
+      
+      // Signal completion to dialog even on error
+      localStorage.setItem('pdf-generation-complete', 'true');
       
       const generationTime = Date.now() - startTime;
       
