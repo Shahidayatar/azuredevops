@@ -320,9 +320,56 @@ export class BacklogExportService {
     }
   }
 
+  private static async showTemplateSelectionDialog(): Promise<PdfTemplateType | null> {
+    try {
+      const dialogService = await SDK.getService<any>("ms.vss-web.dialog-service");
+      
+      localStorage.removeItem('pdf-template-selection');
+      
+      await dialogService.openDialog(
+        SDK.getExtensionContext().id + ".template-selector-dialog",
+        {
+          title: "Select PDF Template",
+          width: 880,
+          height: 320,
+          resizable: false,
+          buttons: []
+        }
+      );
+      
+      return new Promise<PdfTemplateType | null>((resolve) => {
+        let attempts = 0;
+        const maxAttempts = 600;
+        
+        const checkInterval = setInterval(() => {
+          attempts++;
+          
+          const stored = localStorage.getItem('pdf-template-selection');
+          
+          if (stored) {
+            clearInterval(checkInterval);
+            localStorage.removeItem('pdf-template-selection');
+            
+            try {
+              const result = JSON.parse(stored);
+              resolve(result.templateType || null);
+            } catch (error) {
+              resolve(null);
+            }
+          } else if (attempts >= maxAttempts) {
+            clearInterval(checkInterval);
+            resolve(null);
+          }
+        }, 100);
+      });
+    } catch (error) {
+      return null;
+    }
+  }
+
   /**
    * Main export handler called from context menu
-   * Currently exports single selected work item using internal template
+   * Shows template selection dialog, then exports single work item
    */
   private static async handleExportToPdf(actionContext: any): Promise<void> {
     const startTime = Date.now();
@@ -340,13 +387,17 @@ export class BacklogExportService {
         throw new Error('Unable to determine work item context for export');
       }
 
-      // Show loading indicator (could be enhanced with proper UI feedback)
+      // Show template selection dialog
+      const templateType = await this.showTemplateSelectionDialog();
       
-      // For now, use internal template as default
-      // Future enhancement: Allow template selection in context menu
+      if (!templateType) {
+        return;
+      }
+      
+      // Export with selected template
       const result = await this.exportSingleWorkItem(
         exportContext.selectedWorkItemId, 
-        PdfTemplateType.INTERNAL
+        templateType
       );
       
       const generationTime = Date.now() - startTime;
