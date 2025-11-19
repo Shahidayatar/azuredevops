@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "print-pdf-button",
   "publisher": "elcaInformatik",
-  "version": "5.5.2",
+  "version": "5.5.8",
   "name": "Print PDF React Panel",
   "description": "Adds a Print PDF button to a custom React panel in work items.",
   "targets": [

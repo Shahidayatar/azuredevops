@@ -666,32 +666,44 @@ export class PdfGenerationService {
         // Skip empty values
         if (fieldValue === undefined || fieldValue === null || fieldValue === '') continue;
         
-        // Only include string/text fields (HTML text boxes) or specific numeric effort fields
+        // Only include HTML/rich text fields (custom textboxes)
+        // Regular custom fields (non-HTML) will be rendered in the Custom Fields section
         const isString = typeof fieldValue === 'string';
-        const isEffortField = fieldName === 'Microsoft.VSTS.Scheduling.Effort' || 
-                             fieldName === 'Microsoft.VSTS.Scheduling.OriginalEstimate';
         
-        if (!isString && !isEffortField) {
-          // Skip non-string fields (numbers, dates, booleans) unless they're effort fields
+        if (!isString) {
+          // Skip non-string fields
           continue;
         }
         
-        // Check if it's an HTML field
-        const isHtml = isString && /<[^>]+>/.test(fieldValue);
+        // Check if it's an HTML/rich text field
+        const isHtml = /<[^>]+>/.test(fieldValue);
+        
+        // ONLY add HTML/rich text fields (custom textboxes) - skip regular text fields
+        if (!isHtml) {
+          continue;
+        }
         
         // Add to dynamic fields
         dynamicFields.push({
           name: fieldName,
           value: fieldValue,
-          isHtml
+          isHtml: true
         });
       }
     }
     
     // Render each dynamic field
     for (const field of dynamicFields) {
-      // Format the field name nicely
-      const displayName = this.formatFieldName(field.name);
+      // Try to get the actual display name from customFields metadata, otherwise format the field name
+      let displayName = this.formatFieldName(field.name);
+      
+      // Check if we have the display name from Azure DevOps metadata
+      if (workItemData.customFields && workItemData.customFields[field.name]) {
+        const fieldData = workItemData.customFields[field.name];
+        if (typeof fieldData === 'object' && fieldData.displayName) {
+          displayName = fieldData.displayName;
+        }
+      }
       
       // Render field label
       doc.setFontSize(12);
@@ -732,6 +744,30 @@ export class PdfGenerationService {
       return y;
     }
     
+    const customFields = workItemData.customFields;
+    
+    // Filter out custom textboxes (html fields) - they are already rendered in the textboxes section
+    const nonTextboxFields = Object.entries(customFields).filter(([fieldName, fieldData]) => {
+      const fieldType = (typeof fieldData === 'object' && fieldData.fieldType) 
+        ? String(fieldData.fieldType).toLowerCase() 
+        : '';
+      const fieldValue = (typeof fieldData === 'object' && fieldData.hasOwnProperty('value')) 
+        ? fieldData.value 
+        : fieldData;
+      
+      // Exclude html/richtext fields as they are custom textboxes
+      // Check field type AND also check if content looks like HTML
+      const isHtmlField = fieldType === 'html' || fieldType.includes('html');
+      const hasHtmlContent = PdfGenerationService.isRichTextContent(fieldValue, fieldType);
+      
+      return !isHtmlField && !hasHtmlContent;
+    });
+    
+    // If no non-textbox custom fields, don't render this section
+    if (nonTextboxFields.length === 0) {
+      return y;
+    }
+    
     doc.setFontSize(14);
     doc.setFont("helvetica", "bold");
     y = this.drawTextBlock(doc, "Custom Fields", x, y, width, pageHeight, bottomMargin);
@@ -740,10 +776,8 @@ export class PdfGenerationService {
     doc.setFontSize(12);
     doc.setFont("helvetica", "normal");
     
-    const customFields = workItemData.customFields;
-    
     // Sort custom fields alphabetically by display name for consistent output
-    const sortedFields = Object.entries(customFields).sort(([fieldNameA, fieldDataA], [fieldNameB, fieldDataB]) => {
+    const sortedFields = nonTextboxFields.sort(([fieldNameA, fieldDataA], [fieldNameB, fieldDataB]) => {
       const displayNameA = (typeof fieldDataA === 'object' && fieldDataA.displayName) 
         ? fieldDataA.displayName 
         : this.formatFieldName(fieldNameA);
@@ -857,6 +891,9 @@ export class PdfGenerationService {
     // Add spaces before capital letters (camelCase like "MyFieldName")
     formatted = formatted.replace(/([a-z])([A-Z])/g, '$1 $2');
     
+    // Add space before numbers that follow letters
+    formatted = formatted.replace(/([a-zA-Z])([0-9])/g, '$1 $2');
+    
     // For all-lowercase concatenated words, try some common patterns
     if (formatted === lastPart && !/[A-Z\s_-]/.test(formatted)) {
       // Handle specific known patterns for common word endings
@@ -879,14 +916,18 @@ export class PdfGenerationService {
       
       // If still no spaces, try to split long words at a reasonable point
       if (!formatted.includes(' ') && formatted.length > 6) {
-        // For concatenated words like "mycustomfield" - try to find a good split point
-        const possibleSplits = [
-          { pattern: /(custom)/i, replacement: '$1 ' },
-          { pattern: /(field)/i, replacement: ' $1' },
-          { pattern: /(.{6})(.+)/, replacement: '$1 $2' } // Fallback: split at 6 chars
+        // For concatenated words - try to find word boundaries
+        const wordPatterns = [
+          { pattern: /(text)(box)/i, replacement: '$1 $2' },
+          { pattern: /(custom)(text|field|box|name|type|date|id)/i, replacement: '$1 $2' },
+          { pattern: /(shahid|thirsd)(custom|text|field|box)/i, replacement: '$1 $2' },
+          { pattern: /([a-z]{3,})(custom)/i, replacement: '$1 $2' },
+          { pattern: /(custom)([a-z]{3,})/i, replacement: '$1 $2' },
+          { pattern: /(field)(name|type|id)/i, replacement: '$1 $2' },
+          { pattern: /([a-z]{6,})([a-z]{4,})/, replacement: '$1 $2' } // Split long concatenated words
         ];
         
-        for (const split of possibleSplits) {
+        for (const split of wordPatterns) {
           const newFormatted = formatted.replace(split.pattern, split.replacement);
           if (newFormatted !== formatted) {
             formatted = newFormatted;
@@ -1053,6 +1094,28 @@ export class PdfGenerationService {
       return y;
     }
     
+    // Filter out custom textboxes (html fields) - they are already rendered in the textboxes section
+    const nonTextboxFields = Object.entries(customFields).filter(([fieldName, fieldData]) => {
+      const fieldType = (typeof fieldData === 'object' && fieldData.fieldType) 
+        ? String(fieldData.fieldType).toLowerCase() 
+        : '';
+      const fieldValue = (typeof fieldData === 'object' && fieldData.hasOwnProperty('value')) 
+        ? fieldData.value 
+        : fieldData;
+      
+      // Exclude html/richtext fields as they are custom textboxes
+      // Check field type AND also check if content looks like HTML
+      const isHtmlField = fieldType === 'html' || fieldType.includes('html');
+      const hasHtmlContent = PdfGenerationService.isRichTextContent(fieldValue, fieldType);
+      
+      return !isHtmlField && !hasHtmlContent;
+    });
+    
+    // If no non-textbox custom fields, don't render this section
+    if (nonTextboxFields.length === 0) {
+      return y;
+    }
+    
     doc.setFontSize(14);
     doc.setFont("helvetica", "bold");
     y = this.drawTextBlock(doc, "Custom Fields", x, y, width, pageHeight, bottomMargin);
@@ -1062,7 +1125,7 @@ export class PdfGenerationService {
     doc.setFont("helvetica", "normal");
     
     // Sort custom fields alphabetically by display name for consistent output
-    const sortedFields = Object.entries(customFields).sort(([fieldNameA, fieldDataA], [fieldNameB, fieldDataB]) => {
+    const sortedFields = nonTextboxFields.sort(([fieldNameA, fieldDataA], [fieldNameB, fieldDataB]) => {
       const displayNameA = (typeof fieldDataA === 'object' && fieldDataA.displayName) 
         ? fieldDataA.displayName 
         : this.formatFieldName(fieldNameA);
