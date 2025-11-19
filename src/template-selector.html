@@ -19,9 +19,21 @@
         .btn-primary { background: #0078d4; color: white; }
         .btn-primary:hover:not(:disabled) { background: #106ebe; }
         .btn-primary:disabled { background: #ccc; cursor: not-allowed; }
+        .warning-section { display: none; background: #fff4ce; border: 1px solid #ffb900; border-radius: 4px; padding: 15px; margin-bottom: 20px; }
+        .warning-section.visible { display: block; }
+        .warning-icon { color: #ffb900; font-size: 20px; margin-right: 10px; vertical-align: middle; }
+        .warning-text { display: inline-block; vertical-align: middle; color: #605e5c; font-size: 14px; line-height: 1.5; }
+        .warning-text strong { color: #323130; }
     </style>
 </head>
 <body>
+    <div id="warningSection" class="warning-section">
+        <span class="warning-icon">⚠️</span>
+        <div class="warning-text">
+            <strong>Large Export Warning</strong><br>
+            <span id="warningMessage"></span>
+        </div>
+    </div>
     <div class="templates-container">
         <div class="template-card" data-template="internal">
             <div class="template-icon">📋</div>

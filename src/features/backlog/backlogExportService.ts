@@ -64,51 +64,36 @@ export class BacklogExportService {
       const childWorkItemIds = await this.getChildWorkItemIds(exportContext.selectedWorkItemId);
       const totalItemCount = childWorkItemIds.length + 1; // +1 for parent
       
-      // If there are more than 7 items total, show confirmation dialog
-      if (totalItemCount > 7) {
-        const userConfirmed = confirm(
-          `⚠️ Large Export Warning\n\n` +
-          `You are about to export ${totalItemCount} work items (1 parent + ${childWorkItemIds.length} children).\n\n` +
-          `This may take some time and will generate a large PDF file.\n\n` +
-          `Do you want to continue?`
-        );
-        
-        if (!userConfirmed) {
-          // Track cancellation
-          TelemetryAPI.trackFeatureUsage('Export with Children', 'cancelled', {
-            itemCount: totalItemCount,
-            reason: 'user-cancelled-large-export'
-          });
-          return; // User cancelled, exit early
-        }
+      // Show template selection dialog (with warning if >7 items)
+      const templateType = await this.showTemplateSelectionDialog(totalItemCount);
+      
+      if (!templateType) {
+        return; // User cancelled template selection
       }
       
-      // Show progress dialog
-      await this.showProgressDialog(totalItemCount);
-      
-      // Export parent with all children using internal template
+      // Export parent with all children using selected template
       const result = await this.exportWithChildren(
         exportContext.selectedWorkItemId, 
-        PdfTemplateType.INTERNAL,
+        templateType,
         childWorkItemIds // Pass pre-fetched children to avoid fetching twice
       );
+      
+      // Signal completion to dialog
+      localStorage.setItem('pdf-generation-complete', 'true');
       
       const generationTime = Date.now() - startTime;
         
       if (result.success) {
-        // Close dialog before alert
-        await this.closeProgressDialog();
-        
         // Track successful PDF generation
         TelemetryAPI.trackPdfGeneration({
-          templateType: 'Internal',
+          templateType: templateType === PdfTemplateType.INTERNAL ? 'Internal' : 'External',
           workItemType: exportContext.selectedWorkItem.workItemType,
           workItemId: exportContext.selectedWorkItemId,
           exportMethod: 'context-menu',
           exportType: 'with-children',
-          includeComments: true, // Internal template includes comments
-          includeAttachments: true, // Internal template includes attachments
-          includeLinks: true, // Internal template includes links
+          includeComments: templateType === PdfTemplateType.INTERNAL,
+          includeAttachments: templateType === PdfTemplateType.INTERNAL,
+          includeLinks: templateType === PdfTemplateType.INTERNAL,
           generationTimeMs: generationTime,
           estimatedFileSizeKB: result.itemCount * 50, // Rough estimate
           projectName: exportContext.projectName,
@@ -127,12 +112,10 @@ export class BacklogExportService {
         // No alert needed, user will see the PDF download in browser
         
       } else {
-        await this.closeProgressDialog();
         throw new Error(result.error || 'Export with children failed');
       }
       
     } catch (error) {
-      await this.closeProgressDialog();
       console.error('Failed to export work item with children to PDF:', error);
       
       // Restore title if error
@@ -226,35 +209,25 @@ export class BacklogExportService {
         return;
       }
 
-      // Check if more than 7 items and show confirmation
-      if (selectedWorkItemIds.length > 7) {
-        const confirmed = confirm(
-          `⚠️ Large Export Warning\n\n` +
-          `You are about to export ${selectedWorkItemIds.length} work items.\n\n` +
-          `This may take some time and result in a large PDF file.\n\n` +
-          `Do you want to continue?`
-        );
-        
-        if (!confirmed) {
-          return;
-        }
+      // Show template selection dialog (with warning if >7 items)
+      const templateType = await this.showTemplateSelectionDialog(selectedWorkItemIds.length);
+      
+      if (!templateType) {
+        return; // User cancelled template selection
       }
 
-      // Show progress dialog
-      await this.showProgressDialog(selectedWorkItemIds.length);
-
-      // Export all selected work items to a single PDF using internal template
-      const result = await this.exportSelectedWorkItems(selectedWorkItemIds, PdfTemplateType.INTERNAL);
+      // Export all selected work items to a single PDF using selected template
+      const result = await this.exportSelectedWorkItems(selectedWorkItemIds, templateType);
+      
+      // Signal completion to dialog
+      localStorage.setItem('pdf-generation-complete', 'true');
       
       const generationTime = Date.now() - startTime;
       
       if (result.success) {
-        // Close dialog before alert
-        await this.closeProgressDialog();
-        
         // Track successful multi-item export
         TelemetryAPI.trackPdfGeneration({
-          templateType: 'Internal',
+          templateType: templateType === PdfTemplateType.INTERNAL ? 'Internal' : 'External',
           workItemType: 'Multiple', // Indicate multiple work item types
           workItemId: selectedWorkItemIds[0], // Use first ID as reference
           exportMethod: 'context-menu',
@@ -320,18 +293,25 @@ export class BacklogExportService {
     }
   }
 
-  private static async showTemplateSelectionDialog(): Promise<PdfTemplateType | null> {
+  private static async showTemplateSelectionDialog(itemCount?: number): Promise<PdfTemplateType | null> {
     try {
       const dialogService = await SDK.getService<any>("ms.vss-web.dialog-service");
       
       localStorage.removeItem('pdf-template-selection');
+      
+      // Store item count for dialog to show warning if >7
+      if (itemCount !== undefined && itemCount > 7) {
+        localStorage.setItem('pdf-export-item-count', itemCount.toString());
+      } else {
+        localStorage.removeItem('pdf-export-item-count');
+      }
       
       await dialogService.openDialog(
         SDK.getExtensionContext().id + ".template-selector-dialog",
         {
           title: "Select PDF Template",
           width: 880,
-          height: 320,
+          height: itemCount && itemCount > 7 ? 420 : 320,
           resizable: false,
           buttons: []
         }
@@ -932,6 +912,9 @@ export class BacklogExportService {
         cursorY = await (PdfGenerationService as any).renderSection(doc, 'Content', fieldsBySection.get('content'), workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
       }
       
+      // Render dynamic content fields (custom textboxes and other HTML fields) - CRITICAL for full content
+      cursorY = await (PdfGenerationService as any).renderDynamicContentFields(doc, workItemData, templateConfig, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+      
       // Render relations section (links) if enabled
       if (templateConfig.includeLinks && workItemData.links && Object.keys(workItemData.links).length > 0) {
         cursorY = await (PdfGenerationService as any).renderRelationsSection(doc, workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
@@ -1226,6 +1209,9 @@ export class BacklogExportService {
       if (fieldsBySection.has('content')) {
         cursorY = await (PdfGenerationService as any).renderSection(doc, 'Content', fieldsBySection.get('content'), workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
       }
+      
+      // Render dynamic content fields (custom textboxes and other HTML fields) - CRITICAL for full content
+      cursorY = await (PdfGenerationService as any).renderDynamicContentFields(doc, workItemData, templateConfig, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
       
       // Render relations section (links) if enabled
       if (templateConfig.includeLinks && workItemData.links && Object.keys(workItemData.links).length > 0) {

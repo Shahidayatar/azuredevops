@@ -8,6 +8,19 @@ SDK.ready().then(async () => {
   const templateCards = document.querySelectorAll('.template-card');
   const exportButton = document.getElementById('exportButton') as HTMLButtonElement;
   const cancelButton = document.getElementById('cancelButton') as HTMLButtonElement;
+  const warningSection = document.getElementById('warningSection') as HTMLDivElement;
+  const warningMessage = document.getElementById('warningMessage') as HTMLSpanElement;
+  
+  // Check if we need to show warning for large export
+  const itemCountStr = localStorage.getItem('pdf-export-item-count');
+  if (itemCountStr) {
+    const itemCount = parseInt(itemCountStr, 10);
+    if (itemCount > 7) {
+      warningSection.classList.add('visible');
+      warningMessage.textContent = `You are about to export ${itemCount} work items. This may take some time and will generate a large PDF file.`;
+    }
+    localStorage.removeItem('pdf-export-item-count');
+  }
   
   // State
   let selectedTemplate: PdfTemplateType | null = null;
