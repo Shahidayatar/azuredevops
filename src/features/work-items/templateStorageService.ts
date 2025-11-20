@@ -1,3 +1,5 @@
+import * as SDK from "azure-devops-extension-sdk";
+
 /**
  * Interface for saved template configuration
  */
@@ -14,25 +16,40 @@ export interface SavedTemplate {
 }
 
 /**
- * Service for managing saved PDF templates using browser localStorage
+ * Service for managing saved PDF templates using Azure DevOps Extension Data Service
  */
 export class TemplateStorageService {
   private static readonly STORAGE_KEY = "azuredevops-pdf-templates";
+  private dataManager: any = null;
 
   /**
-   * Get all saved templates from localStorage
+   * Initialize the data manager (call this before using other methods)
+   */
+  private async getDataManager(): Promise<any> {
+    if (!this.dataManager) {
+      await SDK.ready();
+      const accessToken = await SDK.getAccessToken();
+      const extDataService = await SDK.getService<any>("ms.vss-features.extension-data-service");
+      this.dataManager = await extDataService.getExtensionDataManager(SDK.getExtensionContext().id, accessToken);
+      console.log("✅ Azure DevOps Extension Data Service initialized successfully");
+    }
+    return this.dataManager;
+  }
+
+  /**
+   * Get all saved templates from Azure DevOps Extension Data Service
    */
   async getSavedTemplates(): Promise<SavedTemplate[]> {
     try {
-      const stored = localStorage.getItem(TemplateStorageService.STORAGE_KEY);
-      if (!stored) {
+      const dataManager = await this.getDataManager();
+      const stored = await dataManager.getValue(TemplateStorageService.STORAGE_KEY);
+      
+      if (!stored || !Array.isArray(stored)) {
         return [];
       }
 
-      const parsed = JSON.parse(stored);
-      
       // Convert date strings back to Date objects
-      const templates = parsed.map((template: any) => ({
+      const templates = stored.map((template: any) => ({
         ...template,
         createdDate: new Date(template.createdDate),
         modifiedDate: new Date(template.modifiedDate)
@@ -46,10 +63,12 @@ export class TemplateStorageService {
   }
 
   /**
-   * Save a new template to localStorage
+   * Save a new template to Azure DevOps Extension Data Service
    */
   async saveTemplate(template: Omit<SavedTemplate, "id" | "createdDate" | "modifiedDate">): Promise<SavedTemplate> {
     try {
+      const dataManager = await this.getDataManager();
+      
       // Get existing templates
       const existingTemplates = await this.getSavedTemplates();
       
@@ -72,12 +91,13 @@ export class TemplateStorageService {
       // Add to templates array
       const updatedTemplates = [...existingTemplates, newTemplate];
 
-      // Save to localStorage
-      localStorage.setItem(
+      // Save to Azure DevOps Extension Data Service
+      await dataManager.setValue(
         TemplateStorageService.STORAGE_KEY,
-        JSON.stringify(updatedTemplates)
+        updatedTemplates
       );
 
+      console.log("✅ Template saved to Azure DevOps Extension Data Service (NOT localStorage)");
       return newTemplate;
     } catch (error: any) {
       console.error("Error saving template:", error);
@@ -89,10 +109,12 @@ export class TemplateStorageService {
   }
 
   /**
-   * Update an existing template in localStorage
+   * Update an existing template in Azure DevOps Extension Data Service
    */
   async updateTemplate(templateId: string, updates: Partial<Omit<SavedTemplate, "id" | "createdDate">>): Promise<SavedTemplate> {
     try {
+      const dataManager = await this.getDataManager();
+      
       // Get existing templates
       const existingTemplates = await this.getSavedTemplates();
       
@@ -121,10 +143,10 @@ export class TemplateStorageService {
 
       existingTemplates[templateIndex] = updatedTemplate;
 
-      // Save to localStorage
-      localStorage.setItem(
+      // Save to Azure DevOps Extension Data Service
+      await dataManager.setValue(
         TemplateStorageService.STORAGE_KEY,
-        JSON.stringify(existingTemplates)
+        existingTemplates
       );
 
       return updatedTemplate;
@@ -138,10 +160,12 @@ export class TemplateStorageService {
   }
 
   /**
-   * Delete a saved template from localStorage
+   * Delete a saved template from Azure DevOps Extension Data Service
    */
   async deleteTemplate(templateId: string): Promise<void> {
     try {
+      const dataManager = await this.getDataManager();
+      
       // Get existing templates
       const existingTemplates = await this.getSavedTemplates();
       
@@ -153,16 +177,11 @@ export class TemplateStorageService {
         throw new Error("Template not found");
       }
 
-      // Save to localStorage
-      if (updatedTemplates.length > 0) {
-        localStorage.setItem(
-          TemplateStorageService.STORAGE_KEY,
-          JSON.stringify(updatedTemplates)
-        );
-      } else {
-        // Remove the key if no templates left
-        localStorage.removeItem(TemplateStorageService.STORAGE_KEY);
-      }
+      // Save to Azure DevOps Extension Data Service
+      await dataManager.setValue(
+        TemplateStorageService.STORAGE_KEY,
+        updatedTemplates
+      );
     } catch (error: any) {
       console.error("Error deleting template:", error);
       if (error.message?.includes("not found")) {
