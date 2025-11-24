@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "print-pdf-button",
   "publisher": "elcaInformatik",
-  "version": "5.6.11",
+  "version": "5.6.17",
   "name": "Print PDF React Panel",
   "description": "Adds a Print PDF button to a custom React panel in work items.",
   "targets": [
@@ -49,7 +49,7 @@
       "properties": {
         "text": "Export to PDF",
         "title": "Export this work item to a professional PDF document",
-        "icon": "bowtie-icon bowtie-print",
+        "icon": "public/PDF_Icon.jpg",
         "group": "contributed",
         "uri": "src/backlog.html",
         "order": 10
@@ -64,7 +64,7 @@
       "properties": {
         "text": "Export with Children to PDF",
         "title": "Export this work item with all child work items to a comprehensive PDF document",
-        "icon": "bowtie-icon bowtie-print",
+        "icon": "public/PDF_Icon.jpg",
         "group": "contributed",
         "uri": "src/backlog-with-children.html",
         "order": 11
@@ -79,7 +79,7 @@
       "properties": {
         "text": "Export Selected to PDF",
         "title": "Export all selected work items to a single, organized PDF document",
-        "icon": "bowtie-icon bowtie-print",
+        "icon": "public/PDF_Icon.jpg",
         "group": "contributed",
         "uri": "src/backlog-selected.html",
         "order": 12
@@ -95,7 +95,7 @@
         "name": "PDF Export Hub",
         "order": 50,
         "uri": "src/work-items-hub.html",
-        "icon": "bowtie-icon bowtie-print",
+        "icon": "public/PDF_Icon.jpg",
         "supportsMobile": false,
         "description": "Advanced PDF export hub with template management and bulk export capabilities"
       }

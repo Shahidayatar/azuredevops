@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "exportly",
   "publisher": "elcaInformatik",
-  "version": "1.0.3",
+  "version": "2.0.0",
   "name": "Exportly - PDF Export for Work Items",
   "description": "Export Azure DevOps work items to professional PDF documents. Single items, bulk selections, or hierarchies with children. Customizable templates and rich formatting.",
   "public": false,
@@ -68,7 +68,7 @@
       "properties": {
         "text": "Export to PDF",
         "title": "Export this work item to a professional PDF document",
-        "icon": "bowtie-icon bowtie-print",
+        "icon": "public/PDF_Icon.jpg",
         "group": "contributed",
         "uri": "src/backlog.html",
         "order": 10
@@ -83,7 +83,7 @@
       "properties": {
         "text": "Export with Children to PDF",
         "title": "Export this work item with all child work items to a comprehensive PDF document",
-        "icon": "bowtie-icon bowtie-print",
+        "icon": "public/PDF_Icon.jpg",
         "group": "contributed",
         "uri": "src/backlog-with-children.html",
         "order": 11
@@ -98,7 +98,7 @@
       "properties": {
         "text": "Export Selected to PDF",
         "title": "Export all selected work items to a single, organized PDF document",
-        "icon": "bowtie-icon bowtie-print",
+        "icon": "public/PDF_Icon.jpg",
         "group": "contributed",
         "uri": "src/backlog-selected.html",
         "order": 12
@@ -114,7 +114,7 @@
         "name": "PDF Export Hub",
         "order": 50,
         "uri": "src/work-items-hub.html",
-        "icon": "bowtie-icon bowtie-print",
+        "icon": "public/PDF_Icon.jpg",
         "supportsMobile": false,
         "description": "Advanced PDF export hub with template management and bulk export capabilities"
       }
