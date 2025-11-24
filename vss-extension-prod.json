@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "exportly",
   "publisher": "elcaInformatik",
-  "version": "1.0.0",
+  "version": "1.0.3",
   "name": "Exportly - PDF Export for Work Items",
   "description": "Export Azure DevOps work items to professional PDF documents. Single items, bulk selections, or hierarchies with children. Customizable templates and rich formatting.",
   "public": false,
@@ -38,7 +38,9 @@
   "scopes": [
     "vso.work",
     "vso.work_write",
-    "vso.profile"
+    "vso.profile",
+    "vso.extension.data",
+    "vso.extension.data_write"
   ],
   "contributions": [
     {
@@ -50,7 +52,7 @@
       "properties": {
         "name": "PDF Export",
         "uri": "src/index.html",
-        "height": 350,
+        "height": 900,
         "width": "100%",
         "resizable": true,
         "collapsible": true,
@@ -109,12 +111,26 @@
         "ms.vss-work-web.work-hub-group"
       ],
       "properties": {
-        "name": "PDF Export Center",
+        "name": "PDF Export Hub",
         "order": 50,
         "uri": "src/work-items-hub.html",
         "icon": "bowtie-icon bowtie-print",
         "supportsMobile": false,
         "description": "Advanced PDF export hub with template management and bulk export capabilities"
+      }
+    }, 
+    {
+      "id": "progress-dialog",
+      "type": "ms.vss-web.external-content",
+      "properties": {
+        "uri": "src/progress-dialog.html"
+      }
+    },
+    {
+      "id": "template-selector-dialog",
+      "type": "ms.vss-web.external-content",
+      "properties": {
+        "uri": "src/template-selector.html"
       }
     }
   ],
@@ -137,6 +153,14 @@
     },
     {
       "path": "src/work-items-hub.html",
+      "addressable": true
+    },
+        {
+      "path": "src/progress-dialog.html",
+      "addressable": true
+    },
+    {
+      "path": "src/template-selector.html",
       "addressable": true
     },
     {

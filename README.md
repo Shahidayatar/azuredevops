@@ -1,26 +1,18 @@
-# Exportly - PDF Export for Azure DevOps
-
-Transform your Azure DevOps work items into professional PDF documents with customizable templates, rich formatting, and powerful export options. Export single items, multiple selections, or entire hierarchies with child work items - all with beautiful, branded PDF output.
-
 ## 🚀 Key Features
 
 ### **Multiple Export Options**
 - **Single Work Item Export**: Export individual work items with complete details
 - **Hierarchical Export**: Export work items with all their children and dependencies
 - **Bulk Selection Export**: Select multiple work items and export them to a single organized PDF
-- **Advanced Hub Interface**: Dedicated export center with template management and bulk operations
+- **PDF Export Hub**: Dedicated export center with template management and bulk operations
 
 ### **Professional PDF Output**
 - **Rich Formatting**: Preserve HTML formatting, images, and styling from work item descriptions
 - **Custom Field Support**: Include all system and custom fields in your exports
-- **Emoji & Special Characters**: Full support for emojis and special characters with proper rendering
 - **Responsive Layout**: PDFs automatically adjust for optimal viewing and printing
 
-### **Template System**
-- **Customizable Templates**: Choose from multiple pre-built professional templates
+### **Content Selection System**
 - **Field Selection**: Pick exactly which fields to include in your exports
-- **Branding Options**: Add your company branding and styling
-- **Layout Variations**: Portrait and landscape orientations available
 
 ### **Smart Content Handling**
 - **Image Processing**: Automatically processes and embeds images from work item descriptions
@@ -69,11 +61,8 @@ Dedicated hub for advanced export operations:
 ## 🎯 Perfect For
 
 - **Sprint Reviews**: Export completed work items for stakeholder presentations
-- **Release Documentation**: Generate comprehensive release notes and changelogs  
 - **Status Reports**: Create professional project status documents
 - **Client Documentation**: Share work progress with external stakeholders
-- **Audit Trails**: Maintain records of work item states and changes
-- **Team Retrospectives**: Document sprint outcomes and learnings
 
 ## 🔧 Easy Integration
 
@@ -101,11 +90,9 @@ Dedicated hub for advanced export operations:
 |---------|----------|---------------|
 | Multiple work items in one PDF | ✅ | ❌ |
 | Hierarchical export (with children) | ✅ | ❌ |
-| Custom field selection | ✅ | ❌ |
-| Professional templates | ✅ | ❌ |
+| Custom field Export | ✅ | ❌ |
 | Rich HTML formatting | ✅ | ❌ |
 | Image embedding | ✅ | ❌ |
-| Emoji support | ✅ | ❌ |
 | Bulk operations | ✅ | ❌ |
 
 ## 🛡️ Privacy & Security
@@ -113,24 +100,15 @@ Dedicated hub for advanced export operations:
 - **No Data Storage**: All processing happens locally in your browser
 - **Secure Processing**: No work item data is transmitted to external servers
 - **Privacy Compliant**: Respects all Azure DevOps security and privacy settings
-- **Audit Friendly**: All export actions are logged for compliance tracking
 
 ## � Getting Started
 
 1. **Install** the extension from the Azure DevOps Marketplace
-2. **Navigate** to any work item in your project
-3. **Click** the "Export to PDF" option in the context menu or use the embedded panel
+2. **Click** the "Export to PDF" option in the context menu or use the embedded panel
+3. **Navigate** to any work item in your project
 4. **Choose** your template and field selection
-5. **Export** and download your professional PDF document
+5. **download** Your PDF document
 
-## 📞 Support & Feedback
-
-- **Documentation**: Complete guides and tutorials available
-- **Community Support**: Join our user community for tips and best practices
-- **Feature Requests**: We actively listen to user feedback for new features
-- **Enterprise Support**: Available for organization-wide deployments
-
----
 
 **Transform your work item documentation today with Exportly - where professional meets practical.**
 

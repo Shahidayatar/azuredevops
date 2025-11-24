@@ -263,7 +263,7 @@ export const PrintPdfPanel: React.FC = () => {
             marginBottom: '8px',
             color: '#323130'
           }}>
-            {selectedTemplate.charAt(0).toUpperCase() + selectedTemplate.slice(1)} Template Preview:
+            {selectedTemplate.charAt(0).toUpperCase() + selectedTemplate.slice(1)} Template Details:
           </div>
           <div style={{
             fontSize: '13px',
@@ -271,10 +271,10 @@ export const PrintPdfPanel: React.FC = () => {
             lineHeight: '1.5'
           }}>
             {selectedTemplate === PdfTemplateType.INTERNAL && (
-              <>This template includes all work item details: title, state, assignment, priority, description, acceptance criteria, custom fields, comments, links, and attachments - ideal for internal documentation and comprehensive reviews.</>
+              <>This template includes all work item details: title, state, assignment, priority, description, acceptance criteria, custom fields, comments, links, and attachments </>
             )}
             {selectedTemplate === PdfTemplateType.EXTERNAL && (
-              <>This template includes essential information: title, state, priority, description, and all custom fields - perfect for sharing with external stakeholders while keeping sensitive internal details private.</>
+              <>This template includes essential information: title, state, priority, description, and all custom fields</>
             )}
             {selectedTemplate === PdfTemplateType.CUSTOM && (
               <>This template includes only the fields and custom fields you select above - customize exactly what information to include in your PDF export.</>
