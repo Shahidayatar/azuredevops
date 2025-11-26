@@ -441,6 +441,33 @@ export class PdfGenerationService {
   }
 
   /**
+   * Process mentions in comment text
+   * Replaces Azure DevOps mention GUIDs with display names or cleans them up
+   */
+  private static processMentions(commentText: string): string {
+    if (!commentText) return commentText;
+    
+    let processedText = commentText;
+    
+    // Pattern 1: HTML anchor tags with data-vss-mention attribute (preserve the display name)
+    // Example: <a href="#" data-vss-mention="version:2.0,id:GUID">@DisplayName</a>
+    processedText = processedText.replace(
+      /<a[^>]*data-vss-mention[^>]*>(@[^<]+)<\/a>/gi,
+      '$1'
+    );
+    
+    // Pattern 2: @<GUID> mentions without proper display name - replace with generic mention
+    // Match GUIDs in the format: @<XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX>
+    // Also handle HTML-encoded angle brackets: @&lt;GUID&gt;
+    processedText = processedText.replace(
+      /@(?:<|&lt;)[A-F0-9-]+(?:>|&gt;)/gi,
+      '@[User]'
+    );
+    
+    return processedText;
+  }
+
+  /**
    * Render comments section
    */
   private static async renderCommentsSection(
@@ -505,7 +532,9 @@ export class PdfGenerationService {
       doc.setTextColor(0, 0, 0); // Black
       
       if (comment.text && comment.text.trim()) {
-        y = await this.renderRichText(doc, comment.text, x + 4, y, width - 8, pageHeight, bottomMargin);
+        // Process mentions in comment text before rendering
+        const processedText = this.processMentions(comment.text);
+        y = await this.renderRichText(doc, processedText, x + 4, y, width - 8, pageHeight, bottomMargin);
       } else {
         y = this.drawTextBlock(doc, "(No comment text)", x + 4, y, width - 8, pageHeight, bottomMargin);
       }
