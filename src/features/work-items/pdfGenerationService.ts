@@ -84,8 +84,8 @@ export class PdfGenerationService {
       cursorY = await this.renderRelationsSection(doc, workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
     }
     
-    // Render comments/discussion section ONLY for Custom template when explicitly enabled
-    if (template.type === PdfTemplateType.CUSTOM && template.includeComments && workItemData.comments && workItemData.comments.length > 0) {
+    // Render comments/discussion section if enabled (for Internal and Custom templates)
+    if (template.includeComments && workItemData.comments && workItemData.comments.length > 0) {
       cursorY = await this.renderCommentsSection(doc, workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
     }
     
