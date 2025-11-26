@@ -3,8 +3,8 @@
  * Defines the structure for different PDF export templates
  */
 
-// Re-export SavedTemplate from storage service
-export type { SavedTemplate } from './templateStorageService';
+// Re-export SavedTemplate and LastTemplateSelection from storage service
+export type { SavedTemplate, LastTemplateSelection } from './templateStorageService';
 
 export enum PdfTemplateType {
   INTERNAL = 'internal',

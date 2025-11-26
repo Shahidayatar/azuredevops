@@ -1,21 +1,96 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { PdfTemplateType } from "./types";
 import { FieldConfigurationService } from "./fieldConfigurationService";
 import { WorkItemService } from "./services";
 import { PdfGenerationService } from "./pdfGenerationService";
 import { TemplateSelector, CustomFieldSelector, TemplateManagement } from "./TemplateSelector";
 import { TelemetryAPI, QuickTelemetry } from "../../telemetry";
+import { TemplateStorageService } from "./templateStorageService";
 
 export const PrintPdfPanel: React.FC = () => {
   const [selectedTemplate, setSelectedTemplate] = useState<PdfTemplateType>(PdfTemplateType.INTERNAL);
   const [customSelectedFields, setCustomSelectedFields] = useState<string[]>([]);
   const [selectedCustomFields, setSelectedCustomFields] = useState<string[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [isLoadingLastSelection, setIsLoadingLastSelection] = useState(true);
   
   // State for custom template additional options
   const [includeLinks, setIncludeLinks] = useState(false);
   const [includeComments, setIncludeComments] = useState(false);
   const [includeAttachments, setIncludeAttachments] = useState(false);
+  
+  // Template storage service instance
+  const [storageService] = useState(() => new TemplateStorageService());
+
+  // Load last selected template on component mount
+  useEffect(() => {
+    const loadLastSelection = async () => {
+      try {
+        const lastSelection = await storageService.getLastTemplateSelection();
+        
+        if (lastSelection) {
+          console.log("Restoring last template selection:", lastSelection);
+          
+          // Restore template type
+          setSelectedTemplate(lastSelection.templateType as PdfTemplateType);
+          
+          // Restore custom template configuration if applicable
+          if (lastSelection.templateType === 'custom') {
+            if (lastSelection.customSelectedFields) {
+              setCustomSelectedFields(lastSelection.customSelectedFields);
+            }
+            if (lastSelection.selectedCustomFields) {
+              setSelectedCustomFields(lastSelection.selectedCustomFields);
+            }
+            if (lastSelection.includeLinks !== undefined) {
+              setIncludeLinks(lastSelection.includeLinks);
+            }
+            if (lastSelection.includeComments !== undefined) {
+              setIncludeComments(lastSelection.includeComments);
+            }
+            if (lastSelection.includeAttachments !== undefined) {
+              setIncludeAttachments(lastSelection.includeAttachments);
+            }
+          }
+        }
+      } catch (error) {
+        console.error("Error loading last template selection:", error);
+        // Continue with defaults if loading fails
+      } finally {
+        setIsLoadingLastSelection(false);
+      }
+    };
+    
+    loadLastSelection();
+  }, [storageService]);
+
+  // Save template selection whenever it changes (after state updates)
+  useEffect(() => {
+    // Don't save during initial load
+    if (isLoadingLastSelection) return;
+    
+    const saveSelection = async () => {
+      try {
+        await storageService.saveLastTemplateSelection({
+          templateType: selectedTemplate as any,
+          customSelectedFields: selectedTemplate === PdfTemplateType.CUSTOM ? customSelectedFields : undefined,
+          selectedCustomFields: selectedTemplate === PdfTemplateType.CUSTOM ? selectedCustomFields : undefined,
+          includeLinks: selectedTemplate === PdfTemplateType.CUSTOM ? includeLinks : undefined,
+          includeComments: selectedTemplate === PdfTemplateType.CUSTOM ? includeComments : undefined,
+          includeAttachments: selectedTemplate === PdfTemplateType.CUSTOM ? includeAttachments : undefined
+        });
+        console.log("💾 Saved template selection:", {
+          templateType: selectedTemplate,
+          customSelectedFieldsCount: customSelectedFields.length,
+          selectedCustomFieldsCount: selectedCustomFields.length
+        });
+      } catch (error) {
+        console.error("Error saving template selection:", error);
+      }
+    };
+    
+    saveSelection();
+  }, [selectedTemplate, customSelectedFields, selectedCustomFields, includeLinks, includeComments, includeAttachments, isLoadingLastSelection, storageService]);
 
   const handlePrint = async () => {
     const startTime = Date.now();
@@ -121,23 +196,74 @@ export const PrintPdfPanel: React.FC = () => {
     }
   };
 
-  const handleTemplateChange = (template: PdfTemplateType) => {
+  const handleTemplateChange = async (template: PdfTemplateType) => {
     setSelectedTemplate(template);
     
     // Track template selection
     QuickTelemetry.templateSelected(template);
     
-    // Initialize custom field selection with required fields
-    if (template === PdfTemplateType.CUSTOM) {
-      const requiredFields = FieldConfigurationService.getRequiredFieldNames(template);
-      setCustomSelectedFields(requiredFields);
-      setSelectedCustomFields([]); // Reset custom fields selection
-      // Reset additional options
-      setIncludeLinks(false);
-      setIncludeComments(false);
-      setIncludeAttachments(false);
+    // Initialize custom field selection with required fields ONLY if switching FROM non-custom to custom
+    // and we don't already have selections loaded
+    if (template === PdfTemplateType.CUSTOM && selectedTemplate !== PdfTemplateType.CUSTOM) {
+      // Check if we have saved selections to load
+      try {
+        const lastSelection = await storageService.getLastTemplateSelection();
+        
+        if (lastSelection && lastSelection.templateType === 'custom') {
+          // Use saved selections
+          if (lastSelection.customSelectedFields && lastSelection.customSelectedFields.length > 0) {
+            setCustomSelectedFields(lastSelection.customSelectedFields);
+          } else {
+            // No saved selections, use required fields as default
+            const requiredFields = FieldConfigurationService.getRequiredFieldNames(template);
+            setCustomSelectedFields(requiredFields);
+          }
+          
+          setSelectedCustomFields(lastSelection.selectedCustomFields || []);
+          setIncludeLinks(lastSelection.includeLinks || false);
+          setIncludeComments(lastSelection.includeComments || false);
+          setIncludeAttachments(lastSelection.includeAttachments || false);
+        } else {
+          // No saved custom template, initialize with defaults
+          const requiredFields = FieldConfigurationService.getRequiredFieldNames(template);
+          setCustomSelectedFields(requiredFields);
+          setSelectedCustomFields([]);
+          setIncludeLinks(false);
+          setIncludeComments(false);
+          setIncludeAttachments(false);
+        }
+      } catch (error) {
+        console.error("Error loading saved custom template:", error);
+        // Fallback to required fields
+        const requiredFields = FieldConfigurationService.getRequiredFieldNames(template);
+        setCustomSelectedFields(requiredFields);
+        setSelectedCustomFields([]);
+        setIncludeLinks(false);
+        setIncludeComments(false);
+        setIncludeAttachments(false);
+      }
     }
   };
+
+  if (isLoadingLastSelection) {
+    return (
+      <div className="pdf-panel-container" style={{ 
+        padding: '20px',
+        fontFamily: 'Segoe UI, sans-serif',
+        minHeight: '500px',
+        width: '100%',
+        maxWidth: '100%',
+        boxSizing: 'border-box',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center'
+      }}>
+        <div style={{ textAlign: 'center', color: '#605e5c' }}>
+          <div style={{ marginBottom: '12px', fontSize: '14px' }}>Loading template preferences...</div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="pdf-panel-container" style={{ 

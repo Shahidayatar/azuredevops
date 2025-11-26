@@ -16,10 +16,24 @@ export interface SavedTemplate {
 }
 
 /**
+ * Interface for last selected template state
+ */
+export interface LastTemplateSelection {
+  templateType: 'internal' | 'external' | 'custom'; // The template type that was selected
+  customTemplateId?: string; // If custom template, the saved template ID
+  customSelectedFields?: string[]; // If custom, the selected fields
+  selectedCustomFields?: string[]; // If custom, the selected custom fields
+  includeLinks?: boolean; // Additional options for custom template
+  includeComments?: boolean;
+  includeAttachments?: boolean;
+}
+
+/**
  * Service for managing saved PDF templates using Azure DevOps Extension Data Service
  */
 export class TemplateStorageService {
   private static readonly STORAGE_KEY_PREFIX = "azuredevops-pdf-templates";
+  private static readonly LAST_SELECTION_KEY_PREFIX = "azuredevops-pdf-last-selection";
   private dataManager: any = null;
   private currentUserId: string | null = null;
 
@@ -50,6 +64,14 @@ export class TemplateStorageService {
   private async getUserStorageKey(): Promise<string> {
     const userId = await this.getCurrentUserId();
     return `${TemplateStorageService.STORAGE_KEY_PREFIX}_${userId}`;
+  }
+
+  /**
+   * Get user-specific storage key for last template selection
+   */
+  private async getLastSelectionStorageKey(): Promise<string> {
+    const userId = await this.getCurrentUserId();
+    return `${TemplateStorageService.LAST_SELECTION_KEY_PREFIX}_${userId}`;
   }
 
   /**
@@ -250,6 +272,44 @@ export class TemplateStorageService {
     } catch (error) {
       console.error("Error checking template name:", error);
       return false;
+    }
+  }
+
+  /**
+   * Save the last selected template configuration
+   */
+  async saveLastTemplateSelection(selection: LastTemplateSelection): Promise<void> {
+    try {
+      const dataManager = await this.getDataManager();
+      const storageKey = await this.getLastSelectionStorageKey();
+      
+      await dataManager.setValue(storageKey, selection);
+      console.log("✅ Last template selection saved:", selection);
+    } catch (error) {
+      console.error("Error saving last template selection:", error);
+      // Don't throw - this is a non-critical feature
+    }
+  }
+
+  /**
+   * Load the last selected template configuration
+   */
+  async getLastTemplateSelection(): Promise<LastTemplateSelection | null> {
+    try {
+      const dataManager = await this.getDataManager();
+      const storageKey = await this.getLastSelectionStorageKey();
+      
+      const selection = await dataManager.getValue(storageKey);
+      
+      if (!selection) {
+        return null;
+      }
+      
+      console.log("✅ Last template selection loaded:", selection);
+      return selection;
+    } catch (error) {
+      console.error("Error loading last template selection:", error);
+      return null; // Return null on error - fallback to default
     }
   }
 }
