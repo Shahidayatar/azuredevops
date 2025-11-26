@@ -19,8 +19,38 @@ export interface SavedTemplate {
  * Service for managing saved PDF templates using Azure DevOps Extension Data Service
  */
 export class TemplateStorageService {
-  private static readonly STORAGE_KEY = "azuredevops-pdf-templates";
+  private static readonly STORAGE_KEY_PREFIX = "azuredevops-pdf-templates";
   private dataManager: any = null;
+  private currentUserId: string | null = null;
+
+  /**
+   * Get the current user's unique identifier
+   */
+  private async getCurrentUserId(): Promise<string> {
+    if (this.currentUserId) {
+      return this.currentUserId;
+    }
+
+    try {
+      await SDK.ready();
+      const userContext = SDK.getUser();
+      // Use the user's unique ID (GUID) which is stable across sessions
+      this.currentUserId = userContext.id;
+      return this.currentUserId;
+    } catch (error) {
+      console.error("Error getting current user ID:", error);
+      // Fallback to a default identifier if user context is not available
+      throw new Error("Failed to get user context");
+    }
+  }
+
+  /**
+   * Get user-specific storage key
+   */
+  private async getUserStorageKey(): Promise<string> {
+    const userId = await this.getCurrentUserId();
+    return `${TemplateStorageService.STORAGE_KEY_PREFIX}_${userId}`;
+  }
 
   /**
    * Initialize the data manager (call this before using other methods)
@@ -42,7 +72,8 @@ export class TemplateStorageService {
   async getSavedTemplates(): Promise<SavedTemplate[]> {
     try {
       const dataManager = await this.getDataManager();
-      const stored = await dataManager.getValue(TemplateStorageService.STORAGE_KEY);
+      const storageKey = await this.getUserStorageKey();
+      const stored = await dataManager.getValue(storageKey);
       
       if (!stored || !Array.isArray(stored)) {
         return [];
@@ -91,13 +122,14 @@ export class TemplateStorageService {
       // Add to templates array
       const updatedTemplates = [...existingTemplates, newTemplate];
 
-      // Save to Azure DevOps Extension Data Service
+      // Save to Azure DevOps Extension Data Service with user-specific key
+      const storageKey = await this.getUserStorageKey();
       await dataManager.setValue(
-        TemplateStorageService.STORAGE_KEY,
+        storageKey,
         updatedTemplates
       );
 
-      console.log("✅ Template saved to Azure DevOps Extension Data Service (NOT localStorage)");
+      console.log("✅ Template saved to Azure DevOps Extension Data Service (user-specific, NOT localStorage)");
       return newTemplate;
     } catch (error: any) {
       console.error("Error saving template:", error);
@@ -143,9 +175,10 @@ export class TemplateStorageService {
 
       existingTemplates[templateIndex] = updatedTemplate;
 
-      // Save to Azure DevOps Extension Data Service
+      // Save to Azure DevOps Extension Data Service with user-specific key
+      const storageKey = await this.getUserStorageKey();
       await dataManager.setValue(
-        TemplateStorageService.STORAGE_KEY,
+        storageKey,
         existingTemplates
       );
 
@@ -177,9 +210,10 @@ export class TemplateStorageService {
         throw new Error("Template not found");
       }
 
-      // Save to Azure DevOps Extension Data Service
+      // Save to Azure DevOps Extension Data Service with user-specific key
+      const storageKey = await this.getUserStorageKey();
       await dataManager.setValue(
-        TemplateStorageService.STORAGE_KEY,
+        storageKey,
         updatedTemplates
       );
     } catch (error: any) {
