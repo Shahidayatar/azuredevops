@@ -24,6 +24,13 @@
         .warning-icon { color: #ffb900; font-size: 20px; margin-right: 10px; vertical-align: middle; }
         .warning-text { display: inline-block; vertical-align: middle; color: #605e5c; font-size: 14px; line-height: 1.5; }
         .warning-text strong { color: #323130; }
+        .progress-section { display: none; text-align: center; padding: 40px 20px; }
+        .progress-section.visible { display: block; }
+        .progress-icon { font-size: 48px; margin-bottom: 20px; animation: pulse 1.5s ease-in-out infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+        .progress-title { font-size: 20px; font-weight: 600; color: #323130; margin-bottom: 10px; }
+        .progress-message { font-size: 14px; color: #605e5c; margin-bottom: 20px; }
+        .progress-details { font-size: 13px; color: #797775; font-family: 'Segoe UI Mono', monospace; }
     </style>
 </head>
 <body>
@@ -34,21 +41,31 @@
             <span id="warningMessage"></span>
         </div>
     </div>
-    <div class="templates-container">
-        <div class="template-card" data-template="internal">
-            <div class="template-icon">📋</div>
-            <div class="template-name">Internal</div>
-            <div class="template-description">Complete template</div>
-        </div>
-        <div class="template-card" data-template="external">
-            <div class="template-icon">📄</div>
-            <div class="template-name">External</div>
-            <div class="template-description">Simplified template</div>
-        </div>
+    
+    <div id="progressSection" class="progress-section">
+        <div class="progress-icon">📄</div>
+        <div class="progress-title">Generating PDFs...</div>
+        <div class="progress-message" id="progressMessage">Preparing export...</div>
+        <div class="progress-details" id="progressDetails"></div>
     </div>
-    <div class="dialog-footer">
-        <button class="btn btn-cancel" id="cancelButton">Cancel</button>
-        <button class="btn btn-primary" id="exportButton" disabled>Export PDF</button>
+    
+    <div id="templateSelection">
+        <div class="templates-container">
+            <div class="template-card" data-template="internal">
+                <div class="template-icon">📋</div>
+                <div class="template-name">Internal</div>
+                <div class="template-description">Complete template</div>
+            </div>
+            <div class="template-card" data-template="external">
+                <div class="template-icon">📄</div>
+                <div class="template-name">External</div>
+                <div class="template-description">Simplified template</div>
+            </div>
+        </div>
+        <div class="dialog-footer">
+            <button class="btn btn-cancel" id="cancelButton">Cancel</button>
+            <button class="btn btn-primary" id="exportButton" disabled>Export PDF</button>
+        </div>
     </div>
     <script src="../dist/template-selector.bundle.js"></script>
 </body>

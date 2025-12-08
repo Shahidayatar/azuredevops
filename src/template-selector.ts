@@ -10,6 +10,10 @@ SDK.ready().then(async () => {
   const cancelButton = document.getElementById('cancelButton') as HTMLButtonElement;
   const warningSection = document.getElementById('warningSection') as HTMLDivElement;
   const warningMessage = document.getElementById('warningMessage') as HTMLSpanElement;
+  const templateSelection = document.getElementById('templateSelection') as HTMLDivElement;
+  const progressSection = document.getElementById('progressSection') as HTMLDivElement;
+  const progressMessage = document.getElementById('progressMessage') as HTMLDivElement;
+  const progressDetails = document.getElementById('progressDetails') as HTMLDivElement;
   
   // Check if we need to show warning for large export
   const itemCountStr = localStorage.getItem('pdf-export-item-count');
@@ -52,10 +56,10 @@ SDK.ready().then(async () => {
   exportButton.addEventListener('click', async () => {
     if (!selectedTemplate) return;
     
-    // Show generating state
-    exportButton.textContent = 'Generating PDF...';
-    exportButton.disabled = true;
-    cancelButton.disabled = true;
+    // Hide template selection, show progress
+    templateSelection.style.display = 'none';
+    warningSection.style.display = 'none';
+    progressSection.classList.add('visible');
     
     // Save selection to localStorage
     localStorage.setItem('pdf-template-selection', JSON.stringify({
@@ -64,21 +68,40 @@ SDK.ready().then(async () => {
       timestamp: Date.now()
     }));
     
-    // Wait for completion signal or timeout
+    // Wait for completion signal and update progress
     const waitForCompletion = new Promise<void>((resolve) => {
       let attempts = 0;
-      const maxAttempts = 300; // 30 seconds max
+      const maxAttempts = 6000; // 10 minutes max (for large exports)
       
       const checkInterval = setInterval(() => {
         attempts++;
-        const completed = localStorage.getItem('pdf-generation-complete');
         
+        // Check for progress updates
+        const progressData = localStorage.getItem('pdf-generation-progress');
+        if (progressData) {
+          try {
+            const progress = JSON.parse(progressData);
+            if (progress.message) {
+              progressMessage.textContent = progress.message;
+            }
+            if (progress.details) {
+              progressDetails.textContent = progress.details;
+            }
+          } catch (e) {
+            // Ignore parse errors
+          }
+        }
+        
+        // Check for completion
+        const completed = localStorage.getItem('pdf-generation-complete');
         if (completed) {
           clearInterval(checkInterval);
           localStorage.removeItem('pdf-generation-complete');
+          localStorage.removeItem('pdf-generation-progress');
           resolve();
         } else if (attempts >= maxAttempts) {
           clearInterval(checkInterval);
+          localStorage.removeItem('pdf-generation-progress');
           resolve();
         }
       }, 100);

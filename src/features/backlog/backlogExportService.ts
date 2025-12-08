@@ -64,6 +64,23 @@ export class BacklogExportService {
       const childWorkItemIds = await this.getChildWorkItemIds(exportContext.selectedWorkItemId);
       const totalItemCount = childWorkItemIds.length + 1; // +1 for parent
       
+      // Show warning if exporting many items
+      if (totalItemCount >= 20) {
+        console.warn(`⚠️ Large export: Parent with ${childWorkItemIds.length} children (${totalItemCount} total items)`);
+        const confirmLargeExport = confirm(
+          `⚠️ Large Export Warning\n\n` +
+          `This parent has ${childWorkItemIds.length} children (${totalItemCount} total items).\n\n` +
+          `Due to browser limitations, if the PDF becomes too large (>80 pages), ` +
+          `it will be automatically split into multiple PDF files that will download one after another.\n\n` +
+          `Do you want to continue?`
+        );
+        
+        if (!confirmLargeExport) {
+          console.log('User cancelled large export');
+          return;
+        }
+      }
+      
       // Show template selection dialog (with warning if >7 items)
       const templateType = await this.showTemplateSelectionDialog(totalItemCount);
       
@@ -209,6 +226,23 @@ export class BacklogExportService {
         return;
       }
 
+      // Show warning if exporting many items
+      if (selectedWorkItemIds.length >= 20) {
+        console.warn(`⚠️ Large export: ${selectedWorkItemIds.length} work items selected`);
+        const confirmLargeExport = confirm(
+          `⚠️ Large Export Warning\n\n` +
+          `You selected ${selectedWorkItemIds.length} work items.\n\n` +
+          `Due to browser limitations, if the PDF becomes too large (>80 pages), ` +
+          `it will be automatically split into multiple PDF files that will download one after another.\n\n` +
+          `Do you want to continue?`
+        );
+        
+        if (!confirmLargeExport) {
+          console.log('User cancelled large export');
+          return;
+        }
+      }
+      
       // Show template selection dialog (with warning if >7 items)
       const templateType = await this.showTemplateSelectionDialog(selectedWorkItemIds.length);
       
@@ -848,12 +882,14 @@ export class BacklogExportService {
 
   /**
    * Generate a PDF document containing multiple selected work items
-   * Uses the same approach as the combined PDF for parent-children
+   * Automatically splits into multiple PDFs if page count exceeds limit
    */
   private static async generateSelectedWorkItemsPdf(
     workItemsData: any[], 
     templateType: PdfTemplateType
   ): Promise<void> {
+    
+    console.log(`📊 Starting PDF generation for ${workItemsData.length} work items`);
     
     // Import required services
     const { PdfGenerationService } = await import('../work-items/pdfGenerationService');
@@ -864,88 +900,181 @@ export class BacklogExportService {
     // Get template configuration
     const templateConfig = FieldConfigurationService.getTemplateConfig(templateType);
     
-    // Create ONE PDF document for all work items
-    const doc = new jsPDF({ 
-      unit: "mm", 
-      format: "a4", 
-      orientation: "portrait" 
-    });
+    // Configuration for splitting PDFs
+    const MAX_PAGES_PER_PDF = 80; // Split when reaching ~80 pages
+    const firstWorkItem = workItemsData[0];
+    
+    // Check if we need to warn about multiple PDFs
+    if (workItemsData.length >= 20) {
+      console.warn(`⚠️ Large export detected (${workItemsData.length} items). PDFs will be automatically split if size exceeds ${MAX_PAGES_PER_PDF} pages.`);
+    }
     
     const margin = { top: 20, right: 20, bottom: 20, left: 20 };
-    const pageWidth = doc.internal.pageSize.getWidth();
-    const pageHeight = doc.internal.pageSize.getHeight();
+    let currentDoc: any = null;
+    let pdfPartNumber = 1;
+    let itemsInCurrentPdf = 0;
+    let startItemIndex = 0;
+    
+    // Helper function to create a new PDF document
+    const createNewPdf = () => {
+      console.log(`📄 Creating new PDF document (Part ${pdfPartNumber})`);
+      const doc = new jsPDF({ 
+        unit: "mm", 
+        format: "a4", 
+        orientation: "portrait" 
+      });
+      // Keep the default first page - we'll use it for the first work item
+      return doc;
+    };
+    
+    // Helper function to save current PDF
+    const saveCurrentPdf = (doc: any, partNumber: number, startIdx: number, endIdx: number) => {
+      const pageCount = doc.getNumberOfPages();
+      console.log(`💾 Saving PDF Part ${partNumber}: Items ${startIdx + 1}-${endIdx} (${endIdx - startIdx} items, ${pageCount} pages)`);
+      
+      // Update progress
+      localStorage.setItem('pdf-generation-progress', JSON.stringify({
+        message: `Downloading PDF${workItemsData.length >= 80 ? ` Part ${partNumber}` : ''}...`,
+        details: `${pageCount} pages • ${endIdx - startIdx} work items`
+      }));
+      
+      const fileName = generatePdfFilename(
+        firstWorkItem.projectName, 
+        0,
+        workItemsData.length > 1 
+          ? `Selected_${workItemsData.length}_Items_Part${partNumber}`
+          : `Selected_${workItemsData.length}_Items`
+      );
+      
+      try {
+        doc.save(fileName);
+        console.log(`✅ Successfully saved ${fileName}`);
+      } catch (error) {
+        console.error(`❌ Error saving ${fileName}:`, error);
+        throw error;
+      }
+    };
+    
+    // Create first PDF
+    currentDoc = createNewPdf();
+    
+    const pageWidth = currentDoc.internal.pageSize.getWidth();
+    const pageHeight = currentDoc.internal.pageSize.getHeight();
     const contentWidth = pageWidth - margin.left - margin.right;
     
-    // Remove the default first page
-    doc.deletePage(1);
+    // Track if we need to add a page for the first item in a new PDF
+    let isFirstItemInCurrentPdf = true;
     
-    // Render each selected work item using existing rendering methods
+    // Render each selected work item
     for (let i = 0; i < workItemsData.length; i++) {
       const workItemData = workItemsData[i];
       
-      // Add a new page for each work item
-      doc.addPage();
+      console.log(`📝 Processing work item ${i + 1}/${workItemsData.length}: #${workItemData.id} - ${workItemData.title?.substring(0, 50)}...`);
+      
+      // Update progress in localStorage for dialog
+      localStorage.setItem('pdf-generation-progress', JSON.stringify({
+        message: `Processing work items...`,
+        details: `Work item ${i + 1} of ${workItemsData.length} • PDF Part ${pdfPartNumber}`
+      }));
+      
+      // Add a new page for this work item (except for the first item in current PDF)
+      if (!isFirstItemInCurrentPdf) {
+        currentDoc.addPage();
+      }
+      isFirstItemInCurrentPdf = false;
       
       // Add a small header to indicate this is part of a selected group
-      doc.setFontSize(10);
-      doc.setTextColor(150, 150, 150);
+      currentDoc.setFontSize(10);
+      currentDoc.setTextColor(150, 150, 150);
       const headerText = `SELECTED WORK ITEM (${i + 1} of ${workItemsData.length})`;
-      doc.text(headerText, margin.left, margin.top - 8);
-      doc.setTextColor(0, 0, 0); // Reset color
+      currentDoc.text(headerText, margin.left, margin.top - 8);
+      currentDoc.setTextColor(0, 0, 0); // Reset color
       
       // Use the existing rendering methods from PdfGenerationService
       let cursorY = margin.top;
       
-      // Call the same rendering methods that generatePdf() uses
-      cursorY = await (PdfGenerationService as any).renderHeader(doc, workItemData, templateConfig, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
-      
-      // Render fields by section using existing methods
-      const fieldsBySection = (PdfGenerationService as any).groupFieldsBySection(templateConfig.fields);
-      
-      // Render metadata section
-      if (fieldsBySection.has('metadata')) {
-        cursorY = await (PdfGenerationService as any).renderSection(doc, 'Metadata', fieldsBySection.get('metadata'), workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
-      }
-      
-      // Render content section
-      if (fieldsBySection.has('content')) {
-        cursorY = await (PdfGenerationService as any).renderSection(doc, 'Content', fieldsBySection.get('content'), workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
-      }
-      
-      // Render dynamic content fields (custom textboxes and other HTML fields) - CRITICAL for full content
-      cursorY = await (PdfGenerationService as any).renderDynamicContentFields(doc, workItemData, templateConfig, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
-      
-      // Render relations section (links) if enabled
-      if (templateConfig.includeLinks && workItemData.links && Object.keys(workItemData.links).length > 0) {
-        cursorY = await (PdfGenerationService as any).renderRelationsSection(doc, workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
-      }
-      
-      // Render comments section if enabled
-      if (templateConfig.includeComments && workItemData.comments && workItemData.comments.length > 0) {
-        cursorY = await (PdfGenerationService as any).renderCommentsSection(doc, workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
-      }
-      
-      // Render attachments section if enabled
-      if (templateConfig.includeAttachments && workItemData.attachments && workItemData.attachments.length > 0) {
-        cursorY = await (PdfGenerationService as any).renderAttachmentsSection(doc, workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
-      }
-      
-      // Render custom fields section
-      if (workItemData.customFields && Object.keys(workItemData.customFields).length > 0) {
-        cursorY = await (PdfGenerationService as any).renderCustomFieldsSectionDirect(doc, workItemData.customFields, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+      try {
+        // Call the same rendering methods that generatePdf() uses
+        cursorY = await (PdfGenerationService as any).renderHeader(currentDoc, workItemData, templateConfig, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+        
+        // Render fields by section using existing methods
+        const fieldsBySection = (PdfGenerationService as any).groupFieldsBySection(templateConfig.fields);
+        
+        // Render metadata section
+        if (fieldsBySection.has('metadata')) {
+          cursorY = await (PdfGenerationService as any).renderSection(currentDoc, 'Metadata', fieldsBySection.get('metadata'), workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+        }
+        
+        // Render content section
+        if (fieldsBySection.has('content')) {
+          cursorY = await (PdfGenerationService as any).renderSection(currentDoc, 'Content', fieldsBySection.get('content'), workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+        }
+        
+        // Render dynamic content fields (custom textboxes and other HTML fields) - CRITICAL for full content
+        cursorY = await (PdfGenerationService as any).renderDynamicContentFields(currentDoc, workItemData, templateConfig, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+        
+        // Render relations section (links) if enabled
+        if (templateConfig.includeLinks && workItemData.links && Object.keys(workItemData.links).length > 0) {
+          cursorY = await (PdfGenerationService as any).renderRelationsSection(currentDoc, workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+        }
+        
+        // Render comments section if enabled
+        if (templateConfig.includeComments && workItemData.comments && workItemData.comments.length > 0) {
+          cursorY = await (PdfGenerationService as any).renderCommentsSection(currentDoc, workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+        }
+        
+        // Render attachments section if enabled
+        if (templateConfig.includeAttachments && workItemData.attachments && workItemData.attachments.length > 0) {
+          cursorY = await (PdfGenerationService as any).renderAttachmentsSection(currentDoc, workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+        }
+        
+        // Render custom fields section
+        if (workItemData.customFields && Object.keys(workItemData.customFields).length > 0) {
+          cursorY = await (PdfGenerationService as any).renderCustomFieldsSectionDirect(currentDoc, workItemData.customFields, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+        }
+        
+        itemsInCurrentPdf++;
+        
+        // Check if we need to split after this work item
+        const currentPageCount = currentDoc.getNumberOfPages();
+        console.log(`   📄 Current PDF has ${currentPageCount} pages after adding work item ${i + 1}`);
+        
+        // If we've exceeded the page limit AND there are more items to process
+        if (currentPageCount >= MAX_PAGES_PER_PDF && i < workItemsData.length - 1) {
+          console.warn(`⚠️ Page limit reached (${currentPageCount} pages). Splitting to new PDF...`);
+          
+          // Save current PDF
+          saveCurrentPdf(currentDoc, pdfPartNumber, startItemIndex, i + 1);
+          
+          // Wait a bit between downloads to avoid browser blocking
+          await new Promise(resolve => setTimeout(resolve, 500));
+          
+          // Create new PDF for remaining items
+          pdfPartNumber++;
+          startItemIndex = i + 1;
+          itemsInCurrentPdf = 0;
+          currentDoc = createNewPdf();
+          isFirstItemInCurrentPdf = true; // Reset for new PDF
+          console.log(`✅ Started new PDF (Part ${pdfPartNumber})`);
+        }
+        
+      } catch (error) {
+        console.error(`❌ Error rendering work item #${workItemData.id}:`, error);
+        throw error;
       }
     }
     
-    // Generate filename based on first work item
-    const firstWorkItem = workItemsData[0];
-    const fileName = generatePdfFilename(
-      firstWorkItem.projectName, 
-      0, // Use 0 as placeholder for ID since this is multi-item export
-      `Selected_${workItemsData.length}_Items`
-    );
+    // Save the final PDF (or the only PDF if no splitting occurred)
+    if (currentDoc && itemsInCurrentPdf > 0) {
+      saveCurrentPdf(currentDoc, pdfPartNumber, startItemIndex, workItemsData.length);
+    }
     
-    // Save the single combined PDF
-    doc.save(fileName);
+    // Summary log
+    if (pdfPartNumber > 1) {
+      console.log(`✅ Export complete! Generated ${pdfPartNumber} PDF files for ${workItemsData.length} work items`);
+    } else {
+      console.log(`✅ Export complete! Generated 1 PDF file for ${workItemsData.length} work items`);
+    }
   }
 
   // Future methods for multi-export functionality
@@ -1141,14 +1270,15 @@ export class BacklogExportService {
   }
 
   /**
-   * Generate a single PDF document containing multiple work items
-   * Creates one PDF and uses existing PdfGenerationService rendering methods for each work item
-   * This reuses ALL existing functionality including styling, templates, etc.
+   * Generate a single PDF document containing multiple work items (parent + children)
+   * Automatically splits into multiple PDFs if page count exceeds limit
    */
   private static async generateCombinedPdfDocument(
     workItemsData: any[], 
     templateType: PdfTemplateType
   ): Promise<void> {
+    
+    console.log(`📊 Starting parent-children PDF generation for ${workItemsData.length} work items`);
     
     // Import required services
     const { PdfGenerationService } = await import('../work-items/pdfGenerationService');
@@ -1159,91 +1289,184 @@ export class BacklogExportService {
     // Get template configuration
     const templateConfig = FieldConfigurationService.getTemplateConfig(templateType);
     
-    // Create ONE PDF document for all work items
-    const doc = new jsPDF({ 
-      unit: "mm", 
-      format: "a4", 
-      orientation: "portrait" 
-    });
+    // Configuration for splitting PDFs
+    const MAX_PAGES_PER_PDF = 80; // Split when reaching ~80 pages
+    const parentWorkItem = workItemsData[0];
+    
+    // Check if we need to warn about multiple PDFs
+    if (workItemsData.length >= 20) {
+      console.warn(`⚠️ Large export detected (${workItemsData.length} items). PDFs will be automatically split if size exceeds ${MAX_PAGES_PER_PDF} pages.`);
+    }
     
     const margin = { top: 20, right: 20, bottom: 20, left: 20 };
-    const pageWidth = doc.internal.pageSize.getWidth();
-    const pageHeight = doc.internal.pageSize.getHeight();
+    let currentDoc: any = null;
+    let pdfPartNumber = 1;
+    let itemsInCurrentPdf = 0;
+    let startItemIndex = 0;
+    
+    // Helper function to create a new PDF document
+    const createNewPdf = () => {
+      console.log(`📄 Creating new PDF document (Part ${pdfPartNumber})`);
+      const doc = new jsPDF({ 
+        unit: "mm", 
+        format: "a4", 
+        orientation: "portrait" 
+      });
+      // Keep the default first page - we'll use it for the first work item
+      return doc;
+    };
+    
+    // Helper function to save current PDF
+    const saveCurrentPdf = (doc: any, partNumber: number, startIdx: number, endIdx: number) => {
+      const pageCount = doc.getNumberOfPages();
+      console.log(`💾 Saving PDF Part ${partNumber}: Items ${startIdx + 1}-${endIdx} (${endIdx - startIdx} items, ${pageCount} pages)`);
+      
+      // Update progress
+      localStorage.setItem('pdf-generation-progress', JSON.stringify({
+        message: `Downloading PDF${workItemsData.length >= 80 ? ` Part ${partNumber}` : ''}...`,
+        details: `${pageCount} pages • ${endIdx - startIdx} work items`
+      }));
+      
+      const fileName = generatePdfFilename(
+        parentWorkItem.projectName, 
+        parentWorkItem.id,
+        pdfPartNumber > 1 || workItemsData.length >= MAX_PAGES_PER_PDF
+          ? `${parentWorkItem.title}_with_children_Part${partNumber}`
+          : `${parentWorkItem.title}_with_children`
+      );
+      
+      try {
+        doc.save(fileName);
+        console.log(`✅ Successfully saved ${fileName}`);
+      } catch (error) {
+        console.error(`❌ Error saving ${fileName}:`, error);
+        throw error;
+      }
+    };
+    
+    // Create first PDF
+    currentDoc = createNewPdf();
+    
+    const pageWidth = currentDoc.internal.pageSize.getWidth();
+    const pageHeight = currentDoc.internal.pageSize.getHeight();
     const contentWidth = pageWidth - margin.left - margin.right;
     
-    // Remove the default first page
-    doc.deletePage(1);
+    // Track if we need to add a page for the first item in a new PDF
+    let isFirstItemInCurrentPdf = true;
     
-    // Render each work item (parent + children) using existing rendering methods
+    // Render each work item (parent + children)
     for (let i = 0; i < workItemsData.length; i++) {
       const workItemData = workItemsData[i];
       const isParent = i === 0;
       
-      // Add a new page for each work item
-      doc.addPage();
+      console.log(`📝 Processing ${isParent ? 'PARENT' : 'CHILD'} work item ${i + 1}/${workItemsData.length}: #${workItemData.id} - ${workItemData.title?.substring(0, 50)}...`);
+      
+      // Update progress in localStorage for dialog
+      localStorage.setItem('pdf-generation-progress', JSON.stringify({
+        message: `Processing work items...`,
+        details: `Work item ${i + 1} of ${workItemsData.length} (${isParent ? 'Parent' : 'Child'}) • PDF Part ${pdfPartNumber}`
+      }));
+      
+      // Add a new page for this work item (except for the first item in current PDF)
+      if (!isFirstItemInCurrentPdf) {
+        currentDoc.addPage();
+      }
+      isFirstItemInCurrentPdf = false;
       
       // Add a small header to indicate if this is parent or child
-      doc.setFontSize(10);
-      doc.setTextColor(150, 150, 150);
+      currentDoc.setFontSize(10);
+      currentDoc.setTextColor(150, 150, 150);
       const headerText = isParent 
         ? `PARENT WORK ITEM (${i + 1} of ${workItemsData.length})` 
         : `CHILD WORK ITEM (${i + 1} of ${workItemsData.length})`;
-      doc.text(headerText, margin.left, margin.top - 8);
-      doc.setTextColor(0, 0, 0); // Reset color
+      currentDoc.text(headerText, margin.left, margin.top - 8);
+      currentDoc.setTextColor(0, 0, 0); // Reset color
       
       // Use the existing rendering methods from PdfGenerationService
       let cursorY = margin.top;
       
-      // Call the same rendering methods that generatePdf() uses
-      cursorY = await (PdfGenerationService as any).renderHeader(doc, workItemData, templateConfig, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
-      
-      // Render fields by section using existing methods
-      const fieldsBySection = (PdfGenerationService as any).groupFieldsBySection(templateConfig.fields);
-      
-      // Render metadata section
-      if (fieldsBySection.has('metadata')) {
-        cursorY = await (PdfGenerationService as any).renderSection(doc, 'Metadata', fieldsBySection.get('metadata'), workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
-      }
-      
-      // Render content section
-      if (fieldsBySection.has('content')) {
-        cursorY = await (PdfGenerationService as any).renderSection(doc, 'Content', fieldsBySection.get('content'), workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
-      }
-      
-      // Render dynamic content fields (custom textboxes and other HTML fields) - CRITICAL for full content
-      cursorY = await (PdfGenerationService as any).renderDynamicContentFields(doc, workItemData, templateConfig, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
-      
-      // Render relations section (links) if enabled
-      if (templateConfig.includeLinks && workItemData.links && Object.keys(workItemData.links).length > 0) {
-        cursorY = await (PdfGenerationService as any).renderRelationsSection(doc, workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
-      }
-      
-      // Render comments section if enabled
-      if (templateConfig.includeComments && workItemData.comments && workItemData.comments.length > 0) {
-        cursorY = await (PdfGenerationService as any).renderCommentsSection(doc, workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
-      }
-      
-      // Render attachments section if enabled
-      if (templateConfig.includeAttachments && workItemData.attachments && workItemData.attachments.length > 0) {
-        cursorY = await (PdfGenerationService as any).renderAttachmentsSection(doc, workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
-      }
-      
-      // Render custom fields section
-      if (workItemData.customFields && Object.keys(workItemData.customFields).length > 0) {
-        cursorY = await (PdfGenerationService as any).renderCustomFieldsSectionDirect(doc, workItemData.customFields, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+      try {
+        // Call the same rendering methods that generatePdf() uses
+        cursorY = await (PdfGenerationService as any).renderHeader(currentDoc, workItemData, templateConfig, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+        
+        // Render fields by section using existing methods
+        const fieldsBySection = (PdfGenerationService as any).groupFieldsBySection(templateConfig.fields);
+        
+        // Render metadata section
+        if (fieldsBySection.has('metadata')) {
+          cursorY = await (PdfGenerationService as any).renderSection(currentDoc, 'Metadata', fieldsBySection.get('metadata'), workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+        }
+        
+        // Render content section
+        if (fieldsBySection.has('content')) {
+          cursorY = await (PdfGenerationService as any).renderSection(currentDoc, 'Content', fieldsBySection.get('content'), workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+        }
+        
+        // Render dynamic content fields (custom textboxes and other HTML fields) - CRITICAL for full content
+        cursorY = await (PdfGenerationService as any).renderDynamicContentFields(currentDoc, workItemData, templateConfig, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+        
+        // Render relations section (links) if enabled
+        if (templateConfig.includeLinks && workItemData.links && Object.keys(workItemData.links).length > 0) {
+          cursorY = await (PdfGenerationService as any).renderRelationsSection(currentDoc, workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+        }
+        
+        // Render comments section if enabled
+        if (templateConfig.includeComments && workItemData.comments && workItemData.comments.length > 0) {
+          cursorY = await (PdfGenerationService as any).renderCommentsSection(currentDoc, workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+        }
+        
+        // Render attachments section if enabled
+        if (templateConfig.includeAttachments && workItemData.attachments && workItemData.attachments.length > 0) {
+          cursorY = await (PdfGenerationService as any).renderAttachmentsSection(currentDoc, workItemData, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+        }
+        
+        // Render custom fields section
+        if (workItemData.customFields && Object.keys(workItemData.customFields).length > 0) {
+          cursorY = await (PdfGenerationService as any).renderCustomFieldsSectionDirect(currentDoc, workItemData.customFields, margin.left, cursorY, contentWidth, pageHeight, margin.bottom);
+        }
+        
+        itemsInCurrentPdf++;
+        
+        // Check if we need to split after this work item
+        const currentPageCount = currentDoc.getNumberOfPages();
+        console.log(`   📄 Current PDF has ${currentPageCount} pages after adding work item ${i + 1}`);
+        
+        // If we've exceeded the page limit AND there are more items to process
+        if (currentPageCount >= MAX_PAGES_PER_PDF && i < workItemsData.length - 1) {
+          console.warn(`⚠️ Page limit reached (${currentPageCount} pages). Splitting to new PDF...`);
+          
+          // Save current PDF
+          saveCurrentPdf(currentDoc, pdfPartNumber, startItemIndex, i + 1);
+          
+          // Wait a bit between downloads to avoid browser blocking
+          await new Promise(resolve => setTimeout(resolve, 500));
+          
+          // Create new PDF for remaining items
+          pdfPartNumber++;
+          startItemIndex = i + 1;
+          itemsInCurrentPdf = 0;
+          currentDoc = createNewPdf();
+          isFirstItemInCurrentPdf = true; // Reset for new PDF
+          console.log(`✅ Started new PDF (Part ${pdfPartNumber})`);
+        }
+        
+      } catch (error) {
+        console.error(`❌ Error rendering work item #${workItemData.id}:`, error);
+        throw error;
       }
     }
     
-    // Generate filename based on parent work item
-    const parentWorkItem = workItemsData[0];
-    const fileName = generatePdfFilename(
-      parentWorkItem.projectName, 
-      parentWorkItem.id, 
-      `${parentWorkItem.title}_with_children`
-    );
+    // Save the final PDF (or the only PDF if no splitting occurred)
+    if (currentDoc && itemsInCurrentPdf > 0) {
+      saveCurrentPdf(currentDoc, pdfPartNumber, startItemIndex, workItemsData.length);
+    }
     
-    // Save the single combined PDF
-    doc.save(fileName);
+    // Summary log
+    if (pdfPartNumber > 1) {
+      console.log(`✅ Parent-children export complete! Generated ${pdfPartNumber} PDF files for ${workItemsData.length} work items`);
+    } else {
+      console.log(`✅ Parent-children export complete! Generated 1 PDF file for ${workItemsData.length} work items`);
+    }
   }
   /**
    * Show progress dialog using Azure DevOps SDK
