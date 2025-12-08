@@ -1552,10 +1552,137 @@ export class PdfGenerationService {
         return;
       }
       
+      // Table handling
+      if (tag === "table") {
+        y += 2; // Add spacing before table
+        const tableIndentX = x + (elementIndent * 8);
+        const tableWidth = width - (elementIndent * 8);
+        y = await PdfGenerationService.renderTable(doc, el as HTMLTableElement, tableIndentX, y, tableWidth, pageHeight, bottomMargin, newStyle, lineHeight);
+        y += 2; // Add spacing after table
+        return;
+      }
+      
       // Other inline elements
       for (const c of Array.from(el.childNodes)) await visit(c, newStyle, elementIndent);
     }
     await visit(node, ctx.style, 0);
+    return y;
+  }
+
+  /**
+   * Render HTML table with borders and proper structure
+   */
+  private static async renderTable(
+    doc: jsPDF,
+    table: HTMLTableElement,
+    x: number,
+    y: number,
+    maxWidth: number,
+    pageHeight: number,
+    bottomMargin: number,
+    baseStyle: TextStyle,
+    lineHeight: number
+  ): Promise<number> {
+    // Extract table data
+    const rows: string[][] = [];
+    const isHeader: boolean[] = [];
+    
+    // Process thead
+    const thead = table.querySelector('thead');
+    if (thead) {
+      const headerRows = thead.querySelectorAll('tr');
+      headerRows.forEach(tr => {
+        const cells: string[] = [];
+        tr.querySelectorAll('th, td').forEach(cell => {
+          cells.push((cell.textContent || '').trim());
+        });
+        if (cells.length > 0) {
+          rows.push(cells);
+          isHeader.push(true);
+        }
+      });
+    }
+    
+    // Process tbody
+    const tbody = table.querySelector('tbody') || table;
+    const bodyRows = tbody.querySelectorAll('tr');
+    bodyRows.forEach(tr => {
+      // Skip if this row is already processed in thead
+      if (thead && thead.contains(tr)) return;
+      
+      const cells: string[] = [];
+      tr.querySelectorAll('th, td').forEach(cell => {
+        cells.push((cell.textContent || '').trim());
+      });
+      if (cells.length > 0) {
+        rows.push(cells);
+        isHeader.push(false);
+      }
+    });
+    
+    if (rows.length === 0) return y;
+    
+    // Calculate column widths (distribute evenly)
+    const numColumns = Math.max(...rows.map(r => r.length));
+    const columnWidth = maxWidth / numColumns;
+    const cellPadding = 2; // mm
+    const rowHeight = lineHeight + (cellPadding * 2);
+    
+    // Ensure we have space for at least one row, otherwise add a page
+    if (y + rowHeight > pageHeight - bottomMargin) {
+      doc.addPage();
+      y = 20; // top margin
+    }
+    
+    // Draw table
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      const isHeaderRow = isHeader[i];
+      
+      // Check if we need a new page before drawing this row
+      if (y + rowHeight > pageHeight - bottomMargin) {
+        doc.addPage();
+        y = 20; // top margin
+      }
+      
+      // Draw cells in this row
+      for (let j = 0; j < row.length; j++) {
+        const cellX = x + (j * columnWidth);
+        const cellText = row[j];
+        
+        // Draw cell border
+        doc.setDrawColor(0, 0, 0);
+        doc.setLineWidth(0.1);
+        doc.rect(cellX, y, columnWidth, rowHeight);
+        
+        // Set text style for header or regular cell
+        if (isHeaderRow) {
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(11);
+        } else {
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(10);
+        }
+        
+        // Draw cell text (centered vertically, with left padding)
+        const textX = cellX + cellPadding;
+        const textY = y + (rowHeight / 2) + (doc.getFontSize() * 0.3528 / 3); // Vertically centered
+        const textMaxWidth = columnWidth - (cellPadding * 2);
+        
+        // Handle text wrapping within cell
+        const wrappedLines = doc.splitTextToSize(cellText, textMaxWidth);
+        
+        // For now, just show first line if text is too long
+        // (A more sophisticated version could increase row height)
+        if (wrappedLines.length > 0) {
+          const displayText = wrappedLines[0];
+          doc.text(displayText, textX, textY);
+        }
+      }
+      
+      y += rowHeight;
+    }
+    
     return y;
   }
 
