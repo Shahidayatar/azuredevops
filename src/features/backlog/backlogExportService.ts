@@ -60,39 +60,22 @@ export class BacklogExportService {
         throw new Error('Unable to determine work item context for export');
       }
 
-      // Get child work item IDs first
-      const childWorkItemIds = await this.getChildWorkItemIds(exportContext.selectedWorkItemId);
-      const totalItemCount = childWorkItemIds.length + 1; // +1 for parent
-      
-      // Show warning if exporting many items
-      if (totalItemCount >= 20) {
-        console.warn(`⚠️ Large export: Parent with ${childWorkItemIds.length} children (${totalItemCount} total items)`);
-        const confirmLargeExport = confirm(
-          `⚠️ Large Export Warning\n\n` +
-          `This parent has ${childWorkItemIds.length} children (${totalItemCount} total items).\n\n` +
-          `Due to browser limitations, if the PDF becomes too large (>80 pages), ` +
-          `it will be automatically split into multiple PDF files that will download one after another.\n\n` +
-          `Do you want to continue?`
-        );
-        
-        if (!confirmLargeExport) {
-          console.log('User cancelled large export');
-          return;
-        }
-      }
-      
-      // Show template selection dialog (with warning if >7 items)
-      const templateType = await this.showTemplateSelectionDialog(totalItemCount);
+      // Show template selection dialog IMMEDIATELY (before fetching children)
+      // Pass the work item ID so dialog can fetch children count in background
+      const templateType = await this.showTemplateSelectionDialogWithCount(exportContext.selectedWorkItemId);
       
       if (!templateType) {
         return; // User cancelled template selection
       }
       
+      // Now fetch children for actual export
+      const childWorkItemIds = await this.getChildWorkItemIds(exportContext.selectedWorkItemId);
+      
       // Export parent with all children using selected template
       const result = await this.exportWithChildren(
         exportContext.selectedWorkItemId, 
         templateType,
-        childWorkItemIds // Pass pre-fetched children to avoid fetching twice
+        childWorkItemIds
       );
       
       // Signal completion to dialog
@@ -324,6 +307,67 @@ export class BacklogExportService {
       // Show error to user
       const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred during selected items export';
       alert(`Export selected items failed: ${errorMessage}`);
+    }
+  }
+
+  /**
+   * Show template selection dialog with background children count fetch
+   */
+  private static async showTemplateSelectionDialogWithCount(parentWorkItemId: number): Promise<PdfTemplateType | null> {
+    try {
+      const dialogService = await SDK.getService<any>("ms.vss-web.dialog-service");
+      
+      localStorage.removeItem('pdf-template-selection');
+      localStorage.removeItem('pdf-export-item-count');
+      localStorage.removeItem('pdf-export-loading-complete');
+      
+      // Store parent work item ID so dialog can fetch children count
+      localStorage.setItem('pdf-export-parent-id', parentWorkItemId.toString());
+      
+      await dialogService.openDialog(
+        SDK.getExtensionContext().id + ".template-selector-dialog",
+        {
+          title: "Select PDF Template",
+          width: 880,
+          height: 420, // Taller to show loading state
+          resizable: false,
+          buttons: []
+        }
+      );
+      
+      return new Promise<PdfTemplateType | null>((resolve) => {
+        let attempts = 0;
+        const maxAttempts = 600;
+        
+        const checkInterval = setInterval(() => {
+          attempts++;
+          
+          const stored = localStorage.getItem('pdf-template-selection');
+          
+          if (stored) {
+            clearInterval(checkInterval);
+            localStorage.removeItem('pdf-template-selection');
+            localStorage.removeItem('pdf-export-parent-id');
+            localStorage.removeItem('pdf-export-loading-complete');
+            
+            try {
+              const result = JSON.parse(stored);
+              resolve(result.templateType || null);
+            } catch (error) {
+              resolve(null);
+            }
+          } else if (attempts >= maxAttempts) {
+            clearInterval(checkInterval);
+            localStorage.removeItem('pdf-export-parent-id');
+            localStorage.removeItem('pdf-export-loading-complete');
+            resolve(null);
+          }
+        }, 100);
+      });
+    } catch (error) {
+      localStorage.removeItem('pdf-export-parent-id');
+      localStorage.removeItem('pdf-export-loading-complete');
+      return null;
     }
   }
 

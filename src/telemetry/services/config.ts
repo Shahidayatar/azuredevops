@@ -11,7 +11,7 @@
  */
 export const APP_INSIGHTS_CONFIG = {
   // Connection string from your Azure Application Insights resource
-  connectionString: "InstrumentationKey=e1a00d02-a4ee-45d7-861e-1ff6144a968b;IngestionEndpoint=https://eastus-8.in.applicationinsights.azure.com/;LiveEndpoint=https://eastus.livediagnostics.monitor.azure.com/;ApplicationId=9af23ab4-7b08-479d-b343-ab99449fb704",
+  connectionString: "InstrumentationKey=e1fb3636-e4c1-4d74-b1f1-434c108dcab3;IngestionEndpoint=https://westeurope-5.in.applicationinsights.azure.com/;LiveEndpoint=https://westeurope.livediagnostics.monitor.azure.com/;ApplicationId=d8632226-0881-4297-848b-d058932be49d",
   
   // Sampling configuration (100% for v1, can be reduced later if needed)
   samplingPercentage: 100,
@@ -32,7 +32,7 @@ export const APP_INSIGHTS_CONFIG = {
   maxBatchInterval: 15000, // Send every 15 seconds
   
   // Extension info
-  instrumentationKey: "e1a00d02-a4ee-45d7-861e-1ff6144a968b"
+  instrumentationKey: "e1fb3636-e4c1-4d74-b1f1-434c108dcab3"
 } as const;
 
 /**
