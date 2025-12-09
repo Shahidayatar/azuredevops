@@ -1554,11 +1554,11 @@ export class PdfGenerationService {
       
       // Table handling
       if (tag === "table") {
-        y += 2; // Add spacing before table
+        y += 1; // Minimal spacing before table
         const tableIndentX = x + (elementIndent * 8);
         const tableWidth = width - (elementIndent * 8);
         y = await PdfGenerationService.renderTable(doc, el as HTMLTableElement, tableIndentX, y, tableWidth, pageHeight, bottomMargin, newStyle, lineHeight);
-        y += 2; // Add spacing after table
+        y += 1; // Minimal spacing after table
         return;
       }
       
