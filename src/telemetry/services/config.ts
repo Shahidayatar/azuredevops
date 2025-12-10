@@ -5,6 +5,9 @@
  * Keep this separate from main application code for easy maintenance and security.
  */
 
+// Import version from VSS extension manifest (bundled at build time)
+import vssExtension from '../../../vss-extension.json';
+
 /**
  * Application Insights Configuration
  * Uses the connection string provided for the ELCA project
@@ -48,7 +51,7 @@ export const TELEMETRY_CONFIG = {
   
   // Custom dimensions that will be added to all events
   customDimensions: {
-    extensionVersion: "4.0.8",
+    extensionVersion: vssExtension.version,
     extensionId: "elcaInformatik.print-pdf-button",
     publisher: "elcaInformatik"
   },
