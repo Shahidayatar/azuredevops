@@ -1,0 +1,184 @@
+\chapter{Problem Analysis and Proposed Solution}
+
+This chapter presents the systematic approach used to identify, analyze, and prioritize the problems addressed by this thesis. It begins by establishing the research questions that guide this work, followed by a description of the requirements engineering methodology that grounds the research in empirical data from practitioners. The chapter then defines the core problem, explains how functional and non-functional requirements were derived from stakeholder needs, and presents the high-level architectural design of the proposed solution. The focus is on the research methodology and design decisions rather than implementation details, which are covered in Chapter 4.
+
+
+\section{Research Questions}
+
+This thesis is guided by three overarching research questions that bridge practical implementation with broader insights into DevOps automation and transparency:
+
+\textbf{RQ1: How can automation improve reporting efficiency and transparency in Azure DevOps environments?}
+
+This question investigates the potential of automated reporting to reduce manual effort while enhancing the visibility of project status for both technical and non-technical stakeholders. It addresses the fundamental question of whether and how automation can transform management communication in DevOps contexts, as suggested by prior research on DevOps transparency~\cite{shahin2017continuous}.
+
+\textbf{RQ2: What are the key technical and usability challenges in implementing automated PDF generation within Azure DevOps extensions, and how can they be addressed?}
+
+This question focuses on the practical engineering challenges encountered when building browser-based PDF generation for complex, user-generated content. It examines issues such as HTML rendering fidelity, API performance optimization, and cross-browser compatibility, contributing insights relevant to similar extension development projects.
+
+\textbf{RQ3: To what extent does an integrated, automated reporting extension address the identified organizational needs and improve user workflows?}
+
+This question evaluates the practical impact of the developed solution through empirical validation, examining time savings, output quality, usability, and user satisfaction. It bridges the gap between technical implementation and organizational value, answering whether the solution effectively addresses the problems identified through requirements engineering.
+
+These research questions structure the evaluation presented in Chapter 5 and ensure that the thesis contributes both a practical artifact and empirical insights into DevOps automation.
+
+
+\section{Requirements Engineering Methodology}
+
+To ensure the proposed solution addresses genuine organizational needs rather than hypothetical problems, a structured requirements engineering process was conducted within the collaborating software engineering organization. This section describes the empirical methodology used to gather, analyze, and validate requirements from stakeholders, following established practices in empirical software engineering research~\cite{lauesen2002software}.
+
+
+\subsection{Research Design and Objectives}
+
+The requirements gathering process followed a qualitative research approach, combining structured interviews with systematic data analysis to identify challenges and improvement opportunities in Azure DevOps workflows. This approach aligns with established practices in requirements engineering research, where understanding real-world context through direct stakeholder engagement is essential for developing practical solutions~\cite{lauesen2002software}. The research design was guided by four specific objectives: identifying the most significant productivity barriers and manual inefficiencies in current Azure DevOps usage, understanding how teams currently communicate project status to management and external stakeholders, determining which repetitive tasks could benefit most from automation, and prioritizing problems based on impact, feasibility, and organizational alignment. This empirical grounding ensures that the solution addresses actual practitioner needs rather than assumed requirements.
+
+
+\subsection{Data Collection: Structured Interviews}
+
+A total of 15 participants were recruited through purposive sampling to ensure diverse perspectives across technical and management roles. The participant distribution included software developers (5 engineers working with Azure Boards for task tracking), testers and QA engineers (3 quality assurance professionals managing test cases and defects), project managers (4 team leads responsible for sprint planning and stakeholder reporting), product owners (2 business representatives defining requirements and client communication), and one engineering manager with oversight of multiple teams. This diversity ensured that the identified problems reflected challenges across different organizational roles and workflows.
+
+Structured interviews were conducted individually, each lasting 30-45 minutes, using a predefined questionnaire designed to elicit detailed insights into Azure DevOps usage patterns and pain points. The questionnaire included both closed and open-ended questions addressing current extension usage, challenges and limitations in Azure DevOps workflows, repetitive tasks requiring automation, productivity blockers, and current report generation processes for management and external stakeholders. Individual interviews were chosen over group sessions to encourage candid responses without social desirability bias or groupthink effects, following best practices in qualitative research methodology~\cite{braun2006using}. Detailed notes were taken during each session, with participants encouraged to provide specific workflow examples to ground their responses in concrete experiences.
+
+
+\subsection{Data Analysis and Problem Identification}
+
+The interview data was analyzed using thematic analysis~\cite{braun2006using}, a widely-used qualitative research method for identifying patterns across datasets. The analysis proceeded through three systematic phases. First, interview notes were systematically reviewed, and individual statements describing challenges or needs were extracted and tagged with descriptive codes such as ``manual report creation,'' ``time-consuming export,'' and ``inconsistent formatting.'' Second, related codes were grouped into higher-level themes representing broader problem categories; for example, codes like ``copying work items to Word,'' ``manual PDF creation,'' and ``sprint report compilation'' were grouped under the theme ``reporting inefficiencies.'' Third, the prevalence of each theme was quantified by counting how many participants mentioned related issues, with themes mentioned by multiple participants across different roles considered more significant.
+
+This systematic analysis identified four recurring problem areas with varying levels of prevalence. Manual PDF report generation was mentioned by 12 of 15 participants, who described how teams manually copy work items into Word or PowerPoint for management and client deliverables. The lack of auto-generated acceptance criteria was mentioned by 6 of 15 participants, primarily product owners who manually write acceptance criteria from user story descriptions. Duplicate time entry was mentioned by 8 of 15 participants, who reported logging time in both Azure DevOps and Vertec (the organization's billing system). Finally, the absence of a smart release notes generator was mentioned by 5 of 15 participants, who described the manual compilation of completed work items into release documentation. The frequency and cross-role prevalence of these themes provided empirical evidence for problem prioritization, as discussed in the following subsection.
+
+
+\subsection{Problem Prioritization}
+
+To objectively select which problem to address, a decision matrix was developed collaboratively with key stakeholders including engineering leads and management representatives. Each problem was evaluated against four criteria: impact (potential productivity improvement and quality enhancement), feasibility (technical complexity and required resources), frequency (how often the problem occurs across teams), and stakeholder alignment (fit with organizational priorities). This multi-criteria evaluation approach ensured that the selected problem would deliver maximum organizational value while remaining technically achievable within thesis constraints.
+
+The decision matrix (Figure 1.1, Chapter 1) clearly indicated that manual PDF report generation scored highest overall, as evidenced by multiple converging factors. The problem demonstrated high impact, with project managers reporting spending 30--60 minutes per sprint on manual report creation based on interview data from 12 participants. It showed high feasibility because the solution could be implemented as a client-side extension without requiring server infrastructure or external dependencies. The problem exhibited high frequency, occurring at least once per sprint (every 2 weeks) across all teams in the organization. Finally, it demonstrated strong stakeholder alignment, with both technical and management stakeholders expressing immediate interest and willingness to adopt a solution. This empirical prioritization process ensured that development effort focused on the problem with the greatest potential for organizational impact.
+
+
+\subsection{Requirements Validation and Iteration}
+
+After deriving initial system requirements (Section 3.3), a validation session was conducted with representatives from different roles including a project manager, developer, and product owner. The validation process involved three stages: presenting functional and non-functional requirements for completeness verification, showing wireframes to validate usability expectations, and iterative refinement based on feedback. Based on feedback from these sessions, several requirements were clarified or added. Most notably, hierarchical export (parent work items with children) was added after stakeholders identified it as a critical use case initially overlooked. This validation process reduced the risk of developing a solution that failed to address real-world needs and ensured requirements accurately reflected practitioner workflows.
+
+
+\subsection{Methodological Reflections and Limitations}
+
+The structured interview approach effectively uncovered both explicit pain points (directly articulated by participants) and implicit needs (inferred from workflow descriptions). The diversity of participants ensured the solution would serve multiple user personas across different organizational roles. However, several limitations should be acknowledged. All participants were from one organization, potentially limiting generalizability to other Azure DevOps environments with different workflows or organizational cultures. The interviews relied on participants' perceptions and recollections, which may not perfectly reflect actual time spent on tasks. The analysis was primarily qualitative; future research could supplement interview findings with quantitative usage logs or time-motion studies to provide additional empirical grounding. Despite these limitations, the methodology provided a robust empirical foundation for identifying genuine organizational problems and ensuring the solution addresses real practitioner needs rather than assumed requirements.
+
+
+\section{Problem Definition}
+
+Based on the requirements engineering process described in Section 3.1, this section formally defines the core problem addressed by this thesis, grounding the problem statement in empirical evidence from practitioner interviews.
+
+
+\subsection{Context and Scope}
+
+Azure DevOps provides comprehensive tools for agile development, continuous integration, and team collaboration. However, the interviews revealed a persistent challenge: the lack of an efficient, standardized mechanism for generating management-level reports directly within Azure DevOps. Teams currently rely on manual methods involving multiple repetitive steps that consume significant time and introduce quality issues. Based on workflow descriptions provided by 12 of 15 interview participants, the typical manual reporting process involves opening individual work items in the Azure DevOps web interface, copying titles, descriptions, field values, and formatting, pasting content into Word or PowerPoint documents, manually reformatting text, tables, and images, repeating this process for 10--20+ work items per report, and reviewing and correcting formatting inconsistencies. Project managers reported this process typically consumes 30--60 minutes per sprint, with variations across teams due to different reporting templates and stakeholder expectations. This empirical evidence demonstrates that manual reporting represents a significant and widespread productivity drain across the organization.
+
+
+\subsection{Problem Statement}
+
+The core problem is the absence of an automated, integrated mechanism within Azure DevOps for generating standardized management reports in shareable document formats. This problem manifests in three key dimensions, each supported by evidence from the interview data. First, productivity loss occurs as significant time is spent on repetitive manual work that could be automated, with 80\% of interviewed participants (12 of 15) identifying reporting as a time-consuming task. Second, inconsistency arises because each team develops its own reporting templates, leading to fragmentation and lack of uniformity in organizational communication, as noted by multiple project managers during interviews. Third, quality issues occur because manual processes are prone to errors such as copy-paste mistakes, formatting inconsistencies, and missing information, challenges explicitly mentioned by 7 participants.
+
+While Azure DevOps offers dashboards and analytics views, these are designed for interactive exploration rather than static, shareable documentation. Existing tools like Power BI require external configuration and specialized skills (as discussed in Chapter 2), making them unsuitable for routine management reporting. This gap between available tools and actual user needs provides the motivation for developing an integrated, automated solution.
+
+
+\subsection{Impact and Motivation}
+
+The problem's significance extends beyond individual productivity, affecting multiple organizational dimensions. Delayed or inconsistent reports hinder management decision-making and reduce transparency, creating communication barriers between technical teams and leadership. As organizations grow, manual reporting becomes increasingly unsustainable, presenting scalability issues that compound over time. Time spent on manual reporting represents an opportunity cost, as this effort could be invested in higher-value activities such as feature development or process improvement. Finally, professional reports are often required for clients, auditors, or regulatory compliance, making external stakeholder needs a critical driver for automated report generation. Addressing this problem through automation directly supports the DevOps principles of efficiency, transparency, and continuous improvement~\cite{fitzgerald2017continuous, humble2010continuous}.
+
+
+\section{System Requirements}
+
+This section translates the identified problem into concrete functional and non-functional requirements that guide the system design. Requirements were derived through systematic analysis of interview findings and validated with stakeholders, ensuring traceability from empirical data to technical specifications.
+
+
+\subsection{Requirements Derivation Process}
+
+Requirements were derived through a three-stage process grounded in the empirical data collected during interviews. First, the manual reporting workflow was decomposed into discrete steps, each analyzed for automation potential by examining where manual effort could be eliminated or reduced. Second, follow-up stakeholder workshops validated initial requirements and identified gaps; for example, hierarchical export emerged from these workshops when stakeholders described needing to export parent work items with all child tasks for client deliverables. Third, early mockups generated additional requirements around usability and configuration, ensuring the solution would integrate naturally into existing workflows.
+
+Table~\ref{tab:requirements-traceability} demonstrates traceability from interview findings to specific requirements, ensuring all requirements address real practitioner needs rather than hypothetical scenarios. This systematic derivation process ensures that each requirement can be traced back to empirical evidence from the requirements engineering phase.
+
+\begin{table}[h]
+\centering
+\caption{Traceability from interview findings to functional requirements}
+\label{tab:requirements-traceability}
+\begin{tabular}{|p{4.5cm}|p{3.5cm}|p{3.5cm}|}
+\hline
+\textbf{Interview Finding} & \textbf{Problem} & \textbf{Requirement} \\
+\hline
+``45 min copying work items to Word for sprint reports'' & Manual data entry & R1: Work Item Export \\
+\hline
+``Each team formats reports differently'' & Inconsistent formatting & R2: Template Selection \\
+\hline
+``Need to export stories with all tasks for clients'' & Lack of hierarchy & R1: Hierarchical export \\
+\hline
+``Copy-paste loses formatting and images'' & Loss of visual fidelity & R3: PDF with HTML rendering \\
+\hline
+``Too long to export 20+ items individually'' & Repetitive work & R1: Batch export \\
+\hline
+\end{tabular}
+\end{table}
+
+
+\subsection{Functional and Non-Functional Requirements}
+
+Six core functional requirements emerged from the requirements derivation process. \textbf{R1 (Work Item Export)} requires support for exporting individual work items, multiple selections, or hierarchical structures (parent with children), preserving all metadata and relationships. \textbf{R2 (Template Selection)} requires providing customizable templates for different contexts such as detailed technical reports, executive summaries, and minimal quick references. \textbf{R3 (PDF Generation)} requires generating professional PDFs that accurately represent Azure DevOps data including formatted descriptions (HTML/Markdown), custom fields, and images. \textbf{R4 (Azure DevOps Integration)} requires seamless integration through multiple entry points including context menus, work item form panels, and dedicated hubs. \textbf{R5 (Field Configuration)} requires allowing users to customize which fields appear in reports and save preferences. \textbf{R6 (Progress Feedback)} requires providing real-time progress indicators for long-running exports.
+
+The non-functional requirements address quality attributes critical to organizational acceptance. Performance requirements specify that reports for 10--50 work items must be generated within seconds, with progress feedback for larger exports. Security requirements mandate that all processing must occur client-side in the browser with no work item data transmitted to external servers, ensuring GDPR compliance and adherence to organizational security policies. Usability requirements specify an intuitive interface consistent with Azure DevOps design, with common scenarios achievable in 2--3 clicks. Reliability requirements mandate graceful handling of API errors, network failures, and invalid data without losing progress. Maintainability requirements specify a modular architecture supporting future extensions such as additional export formats and new integration points. Compatibility requirements specify support for cloud-based Azure DevOps Services and on-premises Server (2019+), functioning consistently across major browsers (Chrome, Edge, Firefox).
+
+
+\subsection{Design Constraints and Rationale}
+
+Several critical design decisions were driven by requirements and organizational context, each representing a deliberate trade-off between competing concerns. Client-side processing was chosen because work items contain sensitive client information and intellectual property, making server-side processing unacceptable due to data privacy concerns. This approach also eliminates the need for server infrastructure, reducing deployment complexity and operational costs, while enabling processing to distribute across users' machines naturally. PDF format was selected because PDFs are viewable on all platforms without special software, preserve formatting precisely (making them suitable for client deliverables), and provide tamper-evident project status records through immutability. The template-based architecture was chosen because different stakeholders need different detail levels, organizations can define custom templates without code changes, and new templates can be easily added as needs evolve. These decisions reflect the balance between technical feasibility, organizational constraints, and user needs identified through the requirements engineering process.
+
+
+\section{System Architecture and Design}
+
+This section presents the high-level architectural design of Exportly, the proposed solution. The focus is on architectural patterns, layer responsibilities, and key design decisions rather than implementation details (covered in Chapter 4).
+
+
+\subsection{Architectural Overview}
+
+Exportly follows a modular, layered architecture built as a client-side Azure DevOps extension. The architecture employs a four-layer pattern ensuring separation of concerns, maintainability, and extensibility: a presentation layer with React-based UI components handling user interactions, a business logic layer with service classes orchestrating export workflows and PDF generation, a data access layer with API clients abstracting Azure DevOps REST API interactions, and cross-cutting concerns providing shared functionality (telemetry, error handling, utilities). Figure~\ref{fig:architecture} illustrates the high-level architecture and component relationships.
+
+This layered approach provides several benefits. Separation of concerns decouples UI, business logic, and data access, simplifying development and testing. Maintainability is enhanced because changes to one layer minimally impact others. Testability is improved because layers can be tested independently through mocking. Extensibility is supported because new features (e.g., Excel export) can be added without major architectural changes.
+
+
+\subsection{Layer Design and Responsibilities}
+
+The presentation layer implements all user-facing functionality using React components that integrate naturally into Azure DevOps UI. The extension provides three access modes to support different user workflows: a work item form panel embedded for exporting the currently open work item, context menus providing right-click actions for quick exports from boards and backlogs, and a dedicated hub offering a standalone interface for advanced bulk operations with filtering. Long-running exports display real-time progress (e.g., ``Processing item 5 of 20'') through modal dialogs, addressing the usability requirement for transparent system status. All components leverage the Azure DevOps UI framework to ensure visual consistency with the platform's native features, minimizing user cognitive load.
+
+The business logic layer orchestrates export workflows and implements core application logic through four key services. The BacklogExportService coordinates export operations, manages progress tracking, and handles different scenarios (single, hierarchical, bulk). The PDFGenerationService implements PDF creation, template application, content rendering, and image processing. The FieldConfigurationService manages user preferences for field selection and report customization. The WorkItemsHubService handles work item queries, batch operations, and client-side caching. Separating business logic from presentation enables reusing export logic across different UI entry points, testing business rules independently of UI components, and supporting future non-UI scenarios (e.g., scheduled exports).
+
+The data access layer abstracts all Azure DevOps API interactions, providing clean interfaces for data retrieval while handling authentication, caching, and error recovery. Key responsibilities include fetching work items using Azure DevOps REST API, executing WIQL (Work Item Query Language) queries, implementing client-side caching to reduce redundant API calls, managing retry logic with exponential backoff for transient failures, and handling API rate limiting to comply with Azure DevOps constraints. Abstracting data access enables changing API interaction patterns without affecting business logic, implementing sophisticated caching strategies transparently, and testing with mock data without live Azure DevOps connections.
+
+
+\subsection{PDF Generation Pipeline}
+
+PDF generation occurs entirely within the browser using specialized JavaScript libraries: jsPDF provides the core PDF engine for document creation and layout, html2canvas converts HTML content to raster images preserving complex formatting, marked parses Markdown from work item descriptions into HTML, and twemoji ensures consistent emoji rendering across platforms. The pipeline follows a multi-stage process: parsing Markdown content and rendering to HTML, capturing HTML as canvas image using html2canvas, processing emojis for cross-platform consistency, assembling images into PDF using jsPDF, and triggering browser download. Client-side PDF generation ensures that no work item data leaves the user's browser (satisfying security and privacy requirements), no server infrastructure is required (simplifying deployment and reducing costs), and processing scales naturally with the number of users.
+
+
+\subsection{Architectural Summary}
+
+The modular, four-layer architecture ensures clear separation of responsibilities and facilitates independent evolution of components. Maintainability is enhanced because clear boundaries between layers simplify code understanding and modification. Extensibility is supported because new export formats (Word, Excel) or integration points can be easily added. Privacy is ensured because client-side processing ensures data never leaves the user environment. Scalability is achieved because distributed processing across user machines naturally handles growth. Testability is improved because layer abstraction enables comprehensive testing strategies. By grounding the architecture in empirically identified requirements (Section 3.1), the design directly addresses the organizational problems that motivated this thesis while maintaining flexibility for future enhancements.
+
+
+\section{Summary}
+
+This chapter presented a systematic approach to problem analysis and solution design grounded in empirical requirements engineering and structured by clear research questions. The key contributions demonstrate how structured interviews with 15 practitioners across diverse roles, analyzed using thematic analysis, identified manual PDF report generation as the highest-priority problem (RQ1). Functional and non-functional requirements were systematically derived from interview findings and validated with stakeholders, ensuring the solution addresses real practitioner needs (RQ2). A four-layer architecture balances privacy requirements (client-side processing), organizational constraints (no server infrastructure), and future extensibility (RQ2). Clear traceability links from interview findings through requirements to architectural decisions ensure the solution remains grounded in empirical evidence.
+
+The next chapter (Chapter 4) describes the technical realization of this architecture, focusing on key implementation challenges and the solutions developed to address them, directly contributing to answering RQ2 regarding technical challenges in automated PDF generation.
+
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/architecture.pdf}
+\caption{High-level architecture of Exportly showing the four-layer design and key component interactions.}
+\label{fig:architecture}
+\end{figure}
+
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/workflow.pdf}
+\caption{Typical user workflow showing the sequence from selecting work items to downloading the generated PDF.}
+\label{fig:workflow}
+\end{figure}

@@ -1,0 +1,2020 @@
+Development of Azure Devops
+        Extnesion
+          Thesis subtitle
+
+
+         Master Thesis
+
+        SHAHID DAYATAR
+
+
+         Universität Bern
+
+
+
+
+          October 2025
+                                    Abstract
+
+
+Abstract (max. 1 page)
+   Name of the Supervisor, Group, Institute, University, Supervisor
+   Name of the Assistant, Group, Institute, University, Assistant
+
+
+
+
+                                            1
+                                                                                         Contents
+
+
+1   Introduction                                                                                           6
+
+    1.1   Background and Motivation . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .        6
+
+    1.2   Problem Context . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .      7
+
+    1.3   Research Objectives . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .    8
+
+    1.4   Scope and Limitations . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .      9
+
+
+2   Related Work                                                                                          10
+
+    2.1   Reporting and Transparency in DevOps . . . . . . . . . . . . . . . . . . . . . . . . . .        10
+
+    2.2   Existing Tools and Solutions . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .    11
+
+    2.3   Research on Automation and Extensions . . . . . . . . . . . . . . . . . . . . . . . . . .       12
+
+
+3   Problem Analysis and Proposed Solution                                                                14
+
+    3.1   Requirements Engineering Methodology . . . . . . . . . . . . . . . . . . . . . . . . . .        14
+
+          3.1.1    Research Design and Objectives . . . . . . . . . . . . . . . . . . . . . . . . . .     14
+
+          3.1.2    Data Collection: Structured Interviews . . . . . . . . . . . . . . . . . . . . . .     15
+
+          3.1.3    Data Analysis and Problem Identification . . . . . . . . . . . . . . . . . . . . .     16
+
+          3.1.4    Problem Prioritization . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .   16
+
+          3.1.5    Requirements Validation and Iteration . . . . . . . . . . . . . . . . . . . . . . .    17
+
+          3.1.6    Methodological Reflections and Limitations . . . . . . . . . . . . . . . . . . . .     17
+
+    3.2   Problem Definition . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .    18
+
+          3.2.1    Context and Scope . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .    18
+
+          3.2.2    Problem Statement . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .    18
+
+
+                                                      2
+CONTENTS                                                                                                    3
+
+          3.2.3   Impact and Motivation . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .      19
+
+    3.3   System Requirements . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .      19
+
+          3.3.1   Requirements Derivation Process . . . . . . . . . . . . . . . . . . . . . . . . .        19
+
+          3.3.2   Functional Requirements . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .      19
+
+          3.3.3   Non-Functional Requirements . . . . . . . . . . . . . . . . . . . . . . . . . . .        20
+
+          3.3.4   Design Constraints and Rationale . . . . . . . . . . . . . . . . . . . . . . . . .       20
+
+    3.4   System Architecture and Design . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .       21
+
+          3.4.1   Architectural Overview . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .     21
+
+          3.4.2   Presentation Layer Design . . . . . . . . . . . . . . . . . . . . . . . . . . . . .      22
+
+          3.4.3   Business Logic Layer Design . . . . . . . . . . . . . . . . . . . . . . . . . . .        22
+
+          3.4.4   Data Access Layer Design . . . . . . . . . . . . . . . . . . . . . . . . . . . . .       23
+
+          3.4.5   PDF Generation Pipeline . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .      23
+
+          3.4.6   Cross-Cutting Concerns . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .       24
+
+          3.4.7   User Workflow . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .      24
+
+          3.4.8   Architectural Summary . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .      25
+
+    3.5   Summary . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .      25
+
+
+4   Implementation                                                                                         28
+
+    4.1   Overview . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .     28
+
+    4.2   Development Process and Methodology . . . . . . . . . . . . . . . . . . . . . . . . . .          29
+
+          4.2.1   Agile Development Approach . . . . . . . . . . . . . . . . . . . . . . . . . . .         29
+
+          4.2.2   Development Phases . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .       29
+
+          4.2.3   Testing Strategy . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .   30
+
+    4.3   Technology Selection and Rationale . . . . . . . . . . . . . . . . . . . . . . . . . . . .       30
+
+          4.3.1   Frontend Framework: React and TypeScript . . . . . . . . . . . . . . . . . . . .         30
+
+          4.3.2   PDF Generation: jsPDF and html2canvas . . . . . . . . . . . . . . . . . . . . .          31
+
+          4.3.3   Supporting Libraries . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .     32
+CONTENTS                                                                                                  4
+
+   4.4   Key Implementation Challenges and Solutions . . . . . . . . . . . . . . . . . . . . . . .       32
+
+         4.4.1   Challenge 1: HTML to PDF Rendering Fidelity . . . . . . . . . . . . . . . . . .         32
+
+         4.4.2   Challenge 2: Azure DevOps API Rate Limiting and Performance . . . . . . . .             34
+
+         4.4.3   Challenge 3: Image Handling and Cross-Browser Rendering . . . . . . . . . . .           35
+
+   4.5   Code Organization and Architectural Realization . . . . . . . . . . . . . . . . . . . . .       36
+
+   4.6   Deployment and Release Process . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .      36
+
+   4.7   Iterative Evolution Based on Feedback . . . . . . . . . . . . . . . . . . . . . . . . . . .     37
+
+   4.8   Summary . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .     38
+
+
+5 Validation and Evaluation                                                                              39
+
+   5.1   Validation Methodology . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .      39
+
+   5.2   Functional Validation . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .   40
+
+   5.3   Performance Evaluation . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .    41
+
+         5.3.1   Generation Time Analysis . . . . . . . . . . . . . . . . . . . . . . . . . . . . .      41
+
+         5.3.2   Performance Comparison with Manual Process . . . . . . . . . . . . . . . . . .          41
+
+   5.4   User Feedback and Qualitative Analysis . . . . . . . . . . . . . . . . . . . . . . . . . .      42
+
+         5.4.1   Time Savings and Efficiency . . . . . . . . . . . . . . . . . . . . . . . . . . . .     43
+
+         5.4.2   Professional Output Quality . . . . . . . . . . . . . . . . . . . . . . . . . . . .     43
+
+         5.4.3   Ease of Use and Integration . . . . . . . . . . . . . . . . . . . . . . . . . . . .     43
+
+         5.4.4   Specific Use Cases . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .    44
+
+         5.4.5   Image Handling Reliability . . . . . . . . . . . . . . . . . . . . . . . . . . . . .    44
+
+         5.4.6   Areas for Improvement . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .     44
+
+   5.5   Feature Adoption Patterns . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .     45
+
+   5.6   Adoption Patterns . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .   45
+
+   5.7   Impact Analysis . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .   46
+
+         5.7.1   Time Savings Quantification . . . . . . . . . . . . . . . . . . . . . . . . . . . .     46
+
+         5.7.2   Quality and Consistency Improvements . . . . . . . . . . . . . . . . . . . . . .        46
+CONTENTS                                                                                                 5
+
+        5.7.3   User Satisfaction . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .   47
+
+  5.8   Limitations and Constraints . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .   47
+
+        5.8.1   Validation Period and Scope . . . . . . . . . . . . . . . . . . . . . . . . . . . .     47
+
+        5.8.2   Performance Outliers . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .    47
+
+        5.8.3   Limited Custom Template Adoption . . . . . . . . . . . . . . . . . . . . . . . .        47
+
+        5.8.4   Attachment Handling Edge Cases . . . . . . . . . . . . . . . . . . . . . . . . .        48
+
+  5.9   Validation Summary . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .      48
+                                                                               Introduction
+                                                                                            1
+1.1     Background and Motivation
+
+With the increasing use of DevOps techniques, the software development environment has changed
+dramatically in recent years. The goal of DevOps is to reduce the development lifecycle and provide
+consumers with ongoing value by combining software development (Dev) and IT operations (Ops). In all
+phases of software delivery, this change has placed a priority on automation, teamwork, and transparency.
+
+In order to uphold these ideas, a number of platforms that combine the processes of planning, source
+control, testing, and deployment into one ecosystem have surfaced. Among them, Azure DevOps has
+emerged as a top tool for agile project management, providing a range of services like Azure Boards,
+Pipelines, Test Plans, and Azure Repos.
+
+Even with its wide range of features, many organisations still struggle to explain project health and
+development progress to management and non-technical stakeholders. Agile teams frequently use manually
+produced reports or dashboard images, which are complicated, irregular and prone to mistakes. Particularly
+in larger or distributed teams, these restrictions limit communication and delay decision-making.
+
+The motivation for this thesis stems from the need to streamline management reporting processes in
+Azure DevOps environments. The objective is to design and implement an Azure DevOps extension that
+automates the generation of management reports in standardized formats such as PDF. This solution aims
+to reduce manual work, enhance visibility, and support data-driven discussions between engineering teams
+and leadership.
+
+
+
+
+                                                    6
+CHAPTER 1. INTRODUCTION                                                                                  7
+
+1.2     Problem Context
+
+This thesis was written in partnership with a software engineering organization that actively uses Azure
+DevOps to coordinate agile development across several teams. To understand existing challenges and
+improvement opportunities, a series of structured interviews and feedback sessions were conducted with
+developers, testers, product owners, and project managers. The discussions revealed several recurring
+challenges that hindered productivity, transparency, and communication between technical teams and
+management
+
+
+    • Manual PDF report generation for Azure Work items, sprints, etc
+    • Lack of auto-generated acceptance criteria from story description
+    • Duplicate time entry in Azure DevOps and Vertec
+    • Smart Release Notes Generator
+
+
+To prioritize which issues to address, the identified problems were evaluated using a decision matrix
+that considered factors such as impact, feasibility, frequency, and alignment with stakeholder goals. The
+evaluation process involved collaboration with key project stakeholders, including engineering leads and
+management representatives. Through this process, one issue emerged as the most critical and high-
+impact opportunity for improvement: the lack of a streamlined and automated mechanism for generating
+management reports directly within Azure DevOps.
+
+Consequently, this thesis focuses on the design and development of an Azure DevOps extension that
+automates the generation of standardized management reports directly from Azure Boards data. By
+addressing this problem, the goal is to reduce redundant manual effort, improve the accuracy and timeliness
+of reporting, and enhance overall project transparency within the organization.
+
+While Azure DevOps provides APIs and analytics features, there is no native functionality that automati-
+cally compiles customized management summaries. As a result, teams spend considerable time each sprint
+preparing PowerPoint slides or summaries that could be automated through a well-designed extension.]
+Decision matrix used to evaluate and prioritize identified problems.
+
+The results of the prioritization are summarized in the decision matrix shown in Figure 1.1.
+
+
+
+
+             Figure 1.1: Decision matrix used to evaluate and prioritize identified problems.
+CHAPTER 1. INTRODUCTION                                                                                     8
+
+1.3     Research Objectives
+
+The main objective of this thesis is to design, implement, and evaluate an Azure DevOps extension
+that automates the generation of standardized management reports directly within the Azure DevOps
+environment. The goal is to create a solution that reduces manual reporting effort, improves communi-
+cation between technical and non-technical stakeholders, and enhances transparency in agile software
+development projects.
+
+Building upon the challenges identified through stakeholder interviews and the prioritization process, this
+research aims to deliver a tool that not only streamlines internal reporting but also facilitates external
+communication. In many organizations, management reports and project summaries are shared with
+customers, auditors, or external partners as part of project documentation and delivery validation. Therefore,
+the proposed solution focuses on generating professional and consistent reports in PDF format that can
+serve both internal and external stakeholders.
+
+To achieve this, the research is guided by the following specific objectives:
+
+
+    • Analyze the current reporting workflows and pain points related to Azure DevOps usage within the
+      organization, identifying manual steps and inefficiencies.
+    • Define the functional and non-functional requirements for an automated reporting extension that
+      aligns with organizational goals and DevOps best practices.
+    • Design and develop an Azure DevOps extension capable of generating management reports in
+      standardized formats (PDF) based on Azure Boards data such as user stories, tasks, and sprint
+      progress.
+    • Integrate and validate the extension within the organization’s Azure DevOps environment, ensuring
+      usability, reliability, and maintainability.
+    • Evaluate the impact of the implemented solution on reporting efficiency, accuracy, and stakeholder
+      satisfaction through feedback and practical demonstrations.
+
+
+Through the successful completion of these objectives, this thesis seeks to contribute both a practical
+software artifact and empirical insights into how automated reporting can improve visibility, traceability,
+and communication in agile DevOps environments.
+CHAPTER 1. INTRODUCTION                                                                                   9
+
+1.4     Scope and Limitations
+
+The scope of this thesis is focused on improving management reporting within Azure DevOps by developing
+a custom extension that automates the generation of standardized reports from Azure Boards data. The
+work is conducted in collaboration with an internal software engineering organization and is intended to
+address inefficiencies in manual report preparation and communication of project status to management
+stakeholders.
+
+The primary scope includes:
+
+
+    • Designing and developing an Azure DevOps extension that integrates with Azure Boards to collect
+      relevant work item data.
+
+    • Implementing automated report generation capabilities in standardized formats such as PDF.
+    • Evaluating the solution through stakeholder feedback and demonstration within a real organizational
+      environment.
+
+
+However, this research is limited by several factors. The developed prototype focuses exclusively on
+integration with Azure DevOps and does not generalize to other project management tools such as Jira or
+Trello. Additionally, the solution emphasizes reporting automation rather than advanced data analytics
+or predictive insights. The validation process is based on qualitative feedback and functional evaluation
+rather than large-scale quantitative studies.
+
+The findings of this thesis should therefore be interpreted in the context of its applied, proof-of-concept
+nature. Future work could extend the system’s capabilities to include richer visualization, integration with
+external time-tracking or documentation systems, and support for cross-project analytics.
+                                                                             Related Work
+                                                                                            2
+2.1     Reporting and Transparency in DevOps
+
+The rapid evolution of software engineering practices over the past decade has led to the widespread
+adoption of DevOps methodologies. DevOps aims to unify software development and IT operations by
+fostering collaboration, automation, and continuous delivery of value. A key principle underlying DevOps
+is the integration of feedback loops that promote visibility and data-driven decision-making throughout
+the development lifecycle. Transparency across teams, tools, and processes is therefore fundamental for
+achieving operational excellence.
+
+In agile and DevOps environments, project visibility is not limited to tracking code or deployments; it
+extends to understanding progress, quality, and performance from both technical and business perspectives.
+Effective reporting mechanisms help teams monitor work completion, sprint velocity, issue resolution
+rates, and test outcomes. For management and stakeholders, these reports provide crucial insights into
+project health, risks, and delivery timelines. Without accurate and timely reporting, organizations face
+challenges in aligning priorities, forecasting outcomes, and maintaining trust between engineering teams
+and leadership.
+
+However, achieving such transparency often remains a manual and fragmented process. Many teams rely
+on ad-hoc updates, spreadsheets, or manually compiled PowerPoint reports to summarize progress. These
+approaches introduce delays, inconsistencies, and errors that limit their usefulness for decision-making.
+Furthermore, when multiple teams use different reporting formats or metrics, cross-project comparison
+becomes difficult, reducing the overall visibility of organizational performance.
+
+To address these limitations, modern DevOps platforms such as Azure DevOps, GitLab, and Jira provide
+integrated dashboards and analytics capabilities. While these tools help visualize ongoing work, they still
+depend heavily on user interaction and configuration to generate meaningful summaries. In practice, the
+
+
+                                                    10
+CHAPTER 2. RELATED WORK                                                                                11
+
+lack of standardized, automated reporting mechanisms means that critical insights often remain locked
+within project boards or pipelines, inaccessible to non-technical stakeholders.
+
+In this context, the need for automated, consistent, and easily shareable reporting solutions has become
+increasingly evident. By integrating such functionality directly within DevOps ecosystems, organizations
+can enhance collaboration, reduce manual effort, and ensure that management decisions are informed
+by accurate, up-to-date data. This thesis builds upon these foundational ideas, focusing specifically on
+improving reporting transparency within Azure DevOps.
+
+
+
+2.2     Existing Tools and Solutions
+
+Modern DevOps platforms offer a variety of tools to facilitate project tracking, analytics, and reporting.
+Among these, Azure DevOps provides several built-in capabilities such as Dashboards, Analytics Views,
+and integration with Power BI. These features enable teams to visualize key performance indicators (KPIs),
+sprint progress, and work item trends. However, while they provide useful insights within the platform,
+their usage often requires manual configuration, specialized knowledge, or additional tools to generate
+management-ready summaries.
+
+
+Azure DevOps Built-in Reporting Features
+
+Azure DevOps includes a rich set of features for data visualization and progress tracking. Dashboards
+allow users to combine widgets such as burndown charts, velocity reports, and query-based charts to
+monitor team performance. The Analytics Service and Analytics Views further enable data extraction
+for Power BI or Excel-based reporting. While these tools are powerful, they primarily target users who
+actively work within Azure DevOps and are familiar with its query model.
+
+A key limitation of these features is the lack of automated, exportable reports tailored for management
+communication. Dashboards are primarily designed for interactive exploration rather than static reporting.
+Teams that need to present progress summaries in meetings or share results with external stakeholders
+often resort to manual exports or screenshots of dashboards, which leads to inconsistent formatting and
+additional overhead. Moreover, there is no native option to automatically compile data into standardized
+PDF or PowerPoint summaries.
+
+
+Third-party Tools and Integrations
+
+To address some of these limitations, several external solutions have emerged that connect Azure DevOps
+data to business intelligence or visualization tools. Power BI is one of the most popular integrations,
+offering robust analytics and visualization capabilities through pre-built connectors and dashboards.
+Similarly, tools such as EazyBI for Jira, and other reporting plugins available in the Azure DevOps
+Marketplace, provide enhanced visualization and customizable metrics.
+
+While these solutions enable sophisticated analytics, they come with significant setup and maintenance
+overhead. Power BI, for instance, requires users to define datasets, configure refresh schedules, and
+manually design report templates. This process can be time-consuming and often falls outside the skill set
+CHAPTER 2. RELATED WORK                                                                                  12
+
+of typical project managers or engineers. Furthermore, these tools operate externally to Azure DevOps,
+meaning users must switch contexts and rely on external permissions and licensing models to generate
+reports.
+
+
+Comparison and Motivation for a New Solution
+
+The existing landscape demonstrates that while various reporting options are available, none offer a fully
+integrated, automated, and management-oriented reporting solution within Azure DevOps itself. Most
+current approaches either:
+
+
+    • Require external configuration (e.g., Power BI or Excel connectors),
+    • Depend on manual report compilation or export,
+    • Focus on visualization rather than standardized documentation.
+
+
+The solution proposed in this thesis differs from existing tools by embedding the reporting process directly
+within Azure DevOps as a native extension. Instead of relying on external services, the extension leverages
+Azure DevOps APIs to automatically generate standardized management reports in formats such as PDF
+or PowerPoint. This allows teams to produce consistent, shareable summaries with a single click, ensuring
+that technical data is translated into structured insights for leadership.
+
+In summary, while Azure DevOps and its ecosystem provide various mechanisms for analytics and
+visualization, there remains a clear gap in fully automated, standardized, and easily shareable reporting
+solutions. This thesis addresses that gap by designing a seamless extension that combines automation,
+usability, and organizational reporting needs within a single integrated workflow.
+
+
+
+2.3     Research on Automation and Extensions
+
+Automation is one of the foundational principles of DevOps, emphasizing the reduction of manual, repeti-
+tive tasks through scripts, workflows, and integrated tools. Research and industry practices consistently
+highlight automation as a key enabler for improving software quality, accelerating delivery, and maintaining
+consistency across teams [2, 3]. Within the context of project management and reporting, automation en-
+sures that decision-makers have access to accurate and up-to-date information without imposing additional
+workload on engineering teams.
+
+
+Automation in DevOps Reporting
+
+Several studies have investigated the role of automation in project tracking and reporting. Continuous
+feedback loops and real-time dashboards are central to agile and DevOps practices, enabling organizations
+to measure productivity and identify bottlenecks early in the development lifecycle. However, as noted in
+prior research, most automation efforts focus on build, deployment, and testing pipelines, while reporting
+and management communication remain largely manual processes [5].
+CHAPTER 2. RELATED WORK                                                                                  13
+
+Automating management reports helps bridge the gap between operational data and strategic insights. By
+extracting and formatting key project metrics automatically, teams can maintain transparency and reduce
+the cognitive overhead associated with manual compilation. This aligns closely with the DevOps goal of
+improving collaboration between technical and non-technical stakeholders.
+
+
+Extensibility in Azure DevOps
+
+Azure DevOps offers an extensibility model that enables developers to create custom extensions through
+its REST APIs and the Azure DevOps Extension SDK. These extensions can integrate seamlessly with the
+platform, adding new capabilities such as dashboards, widgets, or custom task automation. Prior work and
+community-driven extensions have demonstrated the flexibility of this model in various domains, including
+automated testing, workflow optimization, and compliance monitoring.
+
+Despite this, there is limited research or practical documentation focusing on the automation of reporting
+within Azure DevOps using its extensibility framework. Most existing extensions either provide additional
+visualization components or integrate external tools rather than generating self-contained reports. This gap
+presents a clear opportunity for developing a solution that leverages the extensibility model to automate
+management report generation directly within the DevOps environment.
+
+
+Contribution to the Research Landscape
+
+This thesis contributes to the growing body of work on DevOps automation by exploring how Azure
+DevOps extensibility can be harnessed to simplify management reporting. The developed solution
+demonstrates:
+
+
+    • How the Azure DevOps API can be used to extract, transform, and present work item data in
+      structured formats.
+
+    • How automated report generation supports traceability, consistency, and transparency across projects.
+    • How the integration of automation into reporting workflows reduces manual overhead and aligns
+      with DevOps principles of continuous improvement and collaboration.
+
+
+The outcome of this research not only addresses a practical organizational need but also contributes a
+reference implementation that can be extended for other automated reporting use cases. By embedding
+reporting automation directly within Azure DevOps, this work advances the broader goal of seamless,
+data-driven communication in software engineering organizations.
+                   Problem Analysis and Proposed Solution
+                                                                                            3
+This chapter presents the systematic approach used to identify, analyze, and prioritize the problems
+addressed by this thesis. It begins by describing the requirements engineering methodology that grounds
+the research in empirical data from practitioners. Following this, the chapter defines the core problem,
+explains how functional and non-functional requirements were derived from stakeholder needs, and presents
+the high-level architectural design of the proposed solution. The focus is on the research methodology and
+design decisions rather than implementation details, which are covered in Chapter 4.
+
+
+
+3.1     Requirements Engineering Methodology
+
+To ensure the proposed solution addresses genuine organizational needs rather than hypothetical problems,
+a structured requirements engineering process was conducted within the collaborating software engineering
+organization. This section describes the empirical methodology used to gather, analyze, and validate
+requirements from stakeholders.
+
+
+3.1.1    Research Design and Objectives
+
+The requirements gathering process followed a qualitative research approach, combining structured
+interviews with systematic data analysis to identify challenges and improvement opportunities in Azure
+DevOps workflows. The research design was guided by the following objectives:
+
+
+    • Identify the most significant productivity barriers and manual inefficiencies in current Azure DevOps
+      usage
+
+
+                                                    14
+CHAPTER 3. PROBLEM ANALYSIS AND PROPOSED SOLUTION                                                        15
+
+    • Understand how teams currently communicate project status to management and external stakehold-
+      ers
+    • Determine which repetitive tasks could benefit most from automation
+    • Prioritize problems based on impact, feasibility, and organizational alignment
+
+
+This approach aligns with established practices in requirements engineering research, where understanding
+real-world context through direct stakeholder engagement is essential for developing practical solutions [4].
+
+
+3.1.2    Data Collection: Structured Interviews
+
+Participant Selection: A total of 15 participants were recruited through purposive sampling to ensure
+diverse perspectives across technical and management roles. The participant distribution was:
+
+
+    • Software Developers (5): Engineers working with Azure Boards for task tracking
+    • Testers/QA Engineers (3): Quality assurance professionals managing test cases and defects
+    • Project Managers (4): Team leads responsible for sprint planning and stakeholder reporting
+
+    • Product Owners (2): Business representatives defining requirements and client communication
+    • Engineering Manager (1): Senior management with oversight of multiple teams
+
+
+Interview Protocol: Structured interviews were conducted individually, each lasting 30-45 minutes, using
+a predefined questionnaire designed to elicit detailed insights into Azure DevOps usage patterns and pain
+points. The questionnaire included both closed and open-ended questions:
+
+
+   1. Do you currently use any Azure DevOps Marketplace extensions? If so, which ones and why?
+
+   2. What challenges or limitations do you face when using Azure DevOps? (Probes: missing features,
+      manual work, UI issues, reporting limitations)
+   3. Are there tasks you perform repeatedly that you wish were automated?
+   4. What blockers slow down your team’s productivity in DevOps workflows?
+
+   5. How do you currently generate reports or summaries for management or external stakeholders?
+   6. Describe your typical process for creating sprint reports or project status updates.
+
+
+Individual interviews were chosen over group sessions to encourage candid responses without social
+desirability bias or groupthink effects. Detailed notes were taken during each session, with participants
+encouraged to provide specific workflow examples.
+CHAPTER 3. PROBLEM ANALYSIS AND PROPOSED SOLUTION                                                    16
+
+3.1.3    Data Analysis and Problem Identification
+
+The interview data was analyzed using thematic analysis [1], a widely-used qualitative research method
+for identifying patterns across datasets. The analysis proceeded through three phases:
+
+Phase 1: Initial Coding. Interview notes were systematically reviewed, and individual statements
+describing challenges or needs were extracted and tagged with descriptive codes (e.g., “manual report
+creation,” “time-consuming export,” “inconsistent formatting”).
+
+Phase 2: Theme Development. Related codes were grouped into higher-level themes representing broader
+problem categories. For example, codes like “copying work items to Word,” “manual PDF creation,” and
+“sprint report compilation” were grouped under the theme “reporting inefficiencies.”
+
+Phase 3: Frequency and Impact Assessment. The prevalence of each theme was quantified by counting
+how many participants mentioned related issues. Themes mentioned by multiple participants across
+different roles were considered more significant.
+
+This analysis identified four recurring problem areas, as mentioned in Chapter 2:
+
+
+   1. Manual PDF Report Generation (mentioned by 12/15 participants): Teams manually copy work
+      items into Word/PowerPoint for management and client deliverables
+
+   2. Lack of Auto-Generated Acceptance Criteria (mentioned by 6/15 participants): Product owners
+      manually write acceptance criteria from user story descriptions
+   3. Duplicate Time Entry (mentioned by 8/15 participants): Employees log time in both Azure DevOps
+      and Vertec (billing system)
+
+   4. Absence of Smart Release Notes Generator (mentioned by 5/15 participants): Creating release
+      notes requires manual compilation of completed work items
+
+
+3.1.4    Problem Prioritization
+
+To objectively select which problem to address, a decision matrix was developed collaboratively with key
+stakeholders including engineering leads and management representatives. Each problem was evaluated
+against multiple criteria:
+
+
+    • Impact: Potential productivity improvement and quality enhancement
+    • Feasibility: Technical complexity and required resources
+    • Frequency: How often the problem occurs across teams
+
+    • Stakeholder Alignment: Fit with organizational priorities
+
+
+The decision matrix (Figure 1.1, Chapter 1) clearly indicated that manual PDF report generation scored
+highest overall. This problem was selected because:
+CHAPTER 3. PROBLEM ANALYSIS AND PROPOSED SOLUTION                                                         17
+
+    • High Impact: Project managers reported spending 30-60 minutes per sprint on manual report
+      creation
+    • High Feasibility: Solution implementable as client-side extension without server infrastructure
+    • High Frequency: Occurs at least once per sprint (every 2 weeks) across all teams
+    • Strong Alignment: Both technical and management stakeholders expressed immediate interest
+
+
+3.1.5    Requirements Validation and Iteration
+
+After deriving initial system requirements (Section 3.3), a validation session was conducted with rep-
+resentatives from different roles (project manager, developer, product owner). The validation process
+involved:
+
+
+   1. Requirements Review: Presenting functional and non-functional requirements for completeness
+      verification
+   2. Early Prototype Feedback: Showing wireframes to validate usability expectations
+   3. Iterative Refinement: Based on feedback, several requirements were clarified. For example,
+      hierarchical export (parent work items with children) was added after stakeholders identified it as a
+      critical use case initially overlooked.
+
+
+This validation reduced the risk of developing a solution that failed to address real-world needs and ensured
+requirements accurately reflected practitioner workflows.
+
+
+3.1.6    Methodological Reflections and Limitations
+
+The structured interview approach effectively uncovered both explicit pain points (directly articulated) and
+implicit needs (inferred from workflow descriptions). The diversity of participants ensured the solution
+would serve multiple user personas.
+
+However, several limitations should be acknowledged:
+
+
+    • Single Organization Context: All participants were from one organization, potentially limiting
+      generalizability to other Azure DevOps environments
+    • Self-Reported Data: Interviews relied on participants’ perceptions and recollections, which may
+      not perfectly reflect actual time spent
+    • Primarily Qualitative: Analysis was mainly qualitative; future research could supplement with
+      quantitative usage logs
+
+
+Despite these limitations, the methodology provided a robust empirical foundation for identifying genuine
+organizational problems and ensuring the solution addresses real practitioner needs rather than assumed
+requirements.
+CHAPTER 3. PROBLEM ANALYSIS AND PROPOSED SOLUTION                                                          18
+
+3.2     Problem Definition
+
+Based on the requirements engineering process described in Section 3.1, this section formally defines the
+core problem addressed by this thesis.
+
+
+3.2.1    Context and Scope
+
+Azure DevOps provides comprehensive tools for agile development, continuous integration, and team
+collaboration. However, the interviews revealed a persistent challenge: the lack of an efficient, standardized
+mechanism for generating management-level reports directly within Azure DevOps.
+
+Teams currently rely on manual methods involving multiple repetitive steps:
+
+
+   1. Opening individual work items in Azure DevOps web interface
+   2. Copying titles, descriptions, field values, and formatting
+   3. Pasting content into Word or PowerPoint documents
+   4. Manually reformatting text, tables, and images
+   5. Repeating for 10-20+ work items per report
+   6. Reviewing and correcting formatting inconsistencies
+
+
+Project managers reported this process typically consumes 30-60 minutes per sprint, with variations across
+teams due to different reporting templates and stakeholder expectations.
+
+
+3.2.2    Problem Statement
+
+The core problem is the absence of an automated, integrated mechanism within Azure DevOps for
+generating standardized management reports in shareable document formats.
+
+This problem manifests in three key dimensions:
+
+
+    • Productivity Loss: Significant time spent on repetitive manual work that could be automated
+    • Inconsistency: Each team develops its own reporting templates, leading to fragmentation and lack
+      of uniformity in organizational communication
+    • Quality Issues: Manual processes are prone to errors (copy-paste mistakes, formatting inconsisten-
+      cies, missing information)
+
+
+While Azure DevOps offers dashboards and analytics views, these are designed for interactive exploration
+rather than static, shareable documentation. Existing tools like Power BI require external configuration and
+specialized skills (as discussed in Chapter 2), making them unsuitable for routine management reporting.
+CHAPTER 3. PROBLEM ANALYSIS AND PROPOSED SOLUTION                                                        19
+
+3.2.3    Impact and Motivation
+
+The problem’s significance extends beyond individual productivity:
+
+    • Communication Barriers: Delayed or inconsistent reports hinder management decision-making
+      and reduce transparency
+    • Scalability Issues: As organizations grow, manual reporting becomes increasingly unsustainable
+    • Opportunity Cost: Time spent on manual reporting could be invested in higher-value activities
+    • External Stakeholder Needs: Professional reports are often required for clients, auditors, or
+      regulatory compliance
+
+Addressing this problem through automation directly supports the DevOps principles of efficiency, trans-
+parency, and continuous improvement.
+
+
+
+3.3     System Requirements
+
+This section translates the identified problem into concrete functional and non-functional requirements that
+guide the system design. Requirements were derived through systematic analysis of interview findings and
+validated with stakeholders.
+
+
+3.3.1    Requirements Derivation Process
+
+Requirements were derived by analyzing the manual reporting workflow to identify what an automated
+solution must accomplish:
+
+   1. Workflow Decomposition: The manual process was broken into discrete steps, each analyzed for
+      automation potential
+   2. Stakeholder Workshops: Follow-up discussions validated initial requirements and identified gaps
+      (e.g., hierarchical export emerged from these workshops)
+   3. Prototyping Feedback: Early mockups generated additional requirements around usability and
+      configuration
+
+Table 3.1 shows traceability from interview findings to specific requirements, ensuring all requirements
+address real practitioner needs.
+
+
+3.3.2    Functional Requirements
+
+    • R1: Work Item Export – Support exporting individual work items, multiple selections, or hierar-
+      chical structures (parent with children), preserving all metadata and relationships.
+CHAPTER 3. PROBLEM ANALYSIS AND PROPOSED SOLUTION                                                       20
+
+
+               Table 3.1: Traceability from interview findings to functional requirements
+ Interview Finding                           Problem                         Requirement
+ ”45 min copying work items to Word for Manual data entry                    R1: Work Item Export
+ sprint reports”
+ ”Each team formats reports differently” Inconsistent formatting             R2: Template Selection
+ ”Need to export stories with all tasks for Lack of hierarchy                R1: Hierarchical export
+ clients”
+ ”Copy-paste loses formatting and im- Loss of visual fidelity                R3: PDF with HTML ren-
+ ages”                                                                       dering
+ ”Too long to export 20+ items individu- Repetitive work                     R1: Batch export
+ ally”
+
+
+    • R2: Template Selection – Provide customizable templates for different contexts (detailed technical
+      reports, executive summaries, minimal quick references).
+    • R3: PDF Generation – Generate professional PDFs accurately representing Azure DevOps data
+      including formatted descriptions (HTML/Markdown), custom fields, and images.
+    • R4: Azure DevOps Integration – Integrate seamlessly through multiple entry points: context
+      menus, work item form panels, and dedicated hubs.
+    • R5: Field Configuration – Allow users to customize which fields appear in reports and save
+      preferences.
+    • R6: Progress Feedback – Provide real-time progress indicators for long-running exports.
+
+
+3.3.3    Non-Functional Requirements
+
+    • Performance: Generate reports for 10-50 work items within seconds; provide progress feedback
+      for larger exports.
+    • Security: All processing must occur client-side in the browser; no work item data transmitted to
+      external servers (GDPR compliance, organizational security policies).
+    • Usability: Intuitive interface consistent with Azure DevOps design; common scenarios achievable
+      in 2-3 clicks.
+    • Reliability: Gracefully handle API errors, network failures, and invalid data without losing progress.
+    • Maintainability: Modular architecture supporting future extensions (additional export formats, new
+      integration points).
+    • Compatibility: Support cloud-based Azure DevOps Services and on-premises Server (2019+);
+      function consistently across major browsers (Chrome, Edge, Firefox).
+
+
+3.3.4    Design Constraints and Rationale
+
+Several critical design decisions were driven by requirements and organizational context:
+CHAPTER 3. PROBLEM ANALYSIS AND PROPOSED SOLUTION                                                          21
+
+Why Client-Side Processing?
+
+    • Privacy: Work items contain sensitive client information and intellectual property; server-side
+      processing would require external data transmission
+    • Simplicity: Eliminates need for server infrastructure, reducing deployment complexity and opera-
+      tional costs
+    • Scalability: Processing distributes across users’ machines naturally
+
+Why PDF Format?
+
+    • Universality: PDFs viewable on all platforms without special software
+    • Professional Appearance: Preserves formatting precisely, suitable for client deliverables
+    • Immutability: Provides tamper-evident project status records
+
+Why Template-Based Architecture?
+
+    • Flexibility: Different stakeholders need different detail levels
+    • Customization: Organizations can define custom templates without code changes
+    • Extensibility: New templates easily added as needs evolve
+
+These decisions reflect the balance between technical feasibility, organizational constraints, and user needs
+identified through the requirements engineering process.
+
+
+
+3.4     System Architecture and Design
+
+This section presents the high-level architectural design of Exportly, the proposed solution. The focus is on
+architectural patterns, layer responsibilities, and key design decisions rather than implementation details
+(covered in Chapter 4).
+
+
+3.4.1    Architectural Overview
+
+Exportly follows a modular, layered architecture built as a client-side Azure DevOps extension. The
+architecture employs a four-layer pattern ensuring separation of concerns, maintainability, and extensibility:
+
+
+   1. Presentation Layer: React-based UI components handling user interactions
+   2. Business Logic Layer: Service classes orchestrating export workflows and PDF generation
+   3. Data Access Layer: API clients abstracting Azure DevOps REST API interactions
+CHAPTER 3. PROBLEM ANALYSIS AND PROPOSED SOLUTION                                                   22
+
+   4. Cross-Cutting Concerns: Shared functionality (telemetry, error handling, utilities)
+
+
+Figure 3.1 illustrates the high-level architecture and component relationships.
+
+This layered approach provides several benefits:
+
+
+    • Separation of Concerns: UI, business logic, and data access are decoupled, simplifying develop-
+      ment and testing
+    • Maintainability: Changes to one layer minimally impact others
+    • Testability: Layers can be tested independently through mocking
+    • Extensibility: New features (e.g., Excel export) can be added without major architectural changes
+
+
+3.4.2    Presentation Layer Design
+
+The presentation layer implements all user-facing functionality using React components that integrate
+naturally into Azure DevOps UI. Key design decisions include:
+
+Multiple Integration Points: The extension provides three access modes to support different user
+workflows:
+
+
+    • Work Item Form Panel: Embedded panel for exporting the currently open work item
+    • Context Menus: Right-click actions for quick exports from boards and backlogs
+    • Dedicated Hub: Standalone interface for advanced bulk operations with filtering
+
+
+Progress Feedback: Long-running exports display real-time progress (e.g., ”Processing item 5 of 20”)
+through modal dialogs, addressing the usability requirement for transparent system status.
+
+Consistent UI: All components leverage the Azure DevOps UI framework to ensure visual consistency
+with the platform’s native features, minimizing user cognitive load.
+
+
+3.4.3    Business Logic Layer Design
+
+This layer orchestrates export workflows and implements core application logic. Key services include:
+
+
+    • BacklogExportService: Coordinates export operations, manages progress tracking, handles differ-
+      ent scenarios (single, hierarchical, bulk)
+
+    • PDFGenerationService: Implements PDF creation, template application, content rendering, and
+      image processing
+    • FieldConfigurationService: Manages user preferences for field selection and report customization
+CHAPTER 3. PROBLEM ANALYSIS AND PROPOSED SOLUTION                                                       23
+
+    • WorkItemsHubService: Handles work item queries, batch operations, and client-side caching
+
+
+Design Rationale: Separating business logic from presentation enables:
+
+    • Reusing export logic across different UI entry points
+    • Testing business rules independently of UI components
+    • Supporting future non-UI scenarios (e.g., scheduled exports)
+
+
+3.4.4    Data Access Layer Design
+
+This layer abstracts all Azure DevOps API interactions, providing clean interfaces for data retrieval while
+handling authentication, caching, and error recovery. Key responsibilities include:
+
+
+    • Fetching work items using Azure DevOps REST API
+    • Executing WIQL (Work Item Query Language) queries
+    • Implementing client-side caching to reduce redundant API calls
+    • Managing retry logic with exponential backoff for transient failures
+    • Handling API rate limiting to comply with Azure DevOps constraints
+
+
+Design Rationale: Abstracting data access enables:
+
+    • Changing API interaction patterns without affecting business logic
+    • Implementing sophisticated caching strategies transparently
+    • Testing with mock data without live Azure DevOps connections
+
+
+3.4.5    PDF Generation Pipeline
+
+PDF generation occurs entirely within the browser using specialized JavaScript libraries:
+
+
+    • jsPDF: Core PDF engine for document creation and layout
+    • html2canvas: Converts HTML content to raster images, preserving complex formatting
+    • marked: Parses Markdown from work item descriptions into HTML
+    • twemoji: Ensures consistent emoji rendering across platforms
+
+
+The pipeline follows a multi-stage process:
+CHAPTER 3. PROBLEM ANALYSIS AND PROPOSED SOLUTION                                                       24
+
+   1. Parse Markdown content and render to HTML
+   2. Capture HTML as canvas image using html2canvas
+   3. Process emojis for cross-platform consistency
+   4. Assemble images into PDF using jsPDF
+   5. Trigger browser download
+
+Design Rationale: Client-side PDF generation ensures:
+
+    • No work item data leaves the user’s browser (security/privacy requirement)
+    • No server infrastructure required (simplicity, cost)
+    • Processing scales naturally with number of users
+
+
+3.4.6    Cross-Cutting Concerns
+
+Several services span multiple layers to enhance robustness and observability:
+
+    • Telemetry (Azure Application Insights): Tracks usage metrics, performance statistics, and errors.
+      Implements environment detection to separate development and production data. All telemetry
+      anonymized (hashed user IDs, no work item content) for privacy compliance.
+    • Error Handling: Centralized exception management with user-friendly error messages and graceful
+      degradation.
+    • Utilities: Shared functions for field formatting, date/time handling, string manipulation, and valida-
+      tion.
+
+
+3.4.7    User Workflow
+
+Figure 3.2 illustrates the typical user workflow from initiation to PDF download:
+
+   1. User selects work item(s) via context menu, form panel, or hub
+   2. User chooses template and configures fields
+   3. System fetches data from Azure DevOps API
+   4. Business logic applies template and formats content
+   5. PDF pipeline renders content and generates document
+   6. Browser downloads PDF
+   7. Telemetry logs anonymized metrics
+
+All processing occurs locally without external data transmission, ensuring security and privacy.
+CHAPTER 3. PROBLEM ANALYSIS AND PROPOSED SOLUTION                                                         25
+
+3.4.8    Architectural Summary
+
+The modular, four-layer architecture ensures clear separation of responsibilities and facilitates independent
+evolution of components. Key architectural benefits include:
+
+
+    • Maintainability: Clear boundaries between layers simplify code understanding and modification
+    • Extensibility: New export formats (Word, Excel) or integration points easily added
+    • Privacy: Client-side processing ensures data never leaves user environment
+
+    • Scalability: Distributed processing across user machines naturally handles growth
+    • Testability: Layer abstraction enables comprehensive testing strategies
+
+
+By grounding the architecture in empirically identified requirements (Section 3.1), the design directly
+addresses the organizational problems that motivated this thesis while maintaining flexibility for future
+enhancements.
+
+
+
+3.5     Summary
+
+This chapter presented a systematic approach to problem analysis and solution design grounded in empirical
+requirements engineering. The key contributions are:
+
+
+   1. Empirical Problem Identification: Structured interviews with 15 practitioners across diverse roles,
+      analyzed using thematic analysis, identified manual PDF report generation as the highest-priority
+      problem.
+
+   2. Rigorous Requirements Derivation: Functional and non-functional requirements were system-
+      atically derived from interview findings and validated with stakeholders, ensuring the solution
+      addresses real practitioner needs.
+   3. Principled Architectural Design: A four-layer architecture balances privacy requirements (client-
+      side processing), organizational constraints (no server infrastructure), and future extensibility.
+
+   4. Traceability: Clear links from interview findings through requirements to architectural decisions
+      ensure the solution remains grounded in empirical evidence.
+
+
+The next chapter (Chapter 4) describes the technical realization of this architecture, focusing on key
+implementation challenges and the solutions developed to address them.
+CHAPTER 3. PROBLEM ANALYSIS AND PROPOSED SOLUTION                                                    26
+
+
+
+
+Figure 3.1: High-level architecture of Exportly showing the four-layer design and key component interac-
+tions.
+CHAPTER 3. PROBLEM ANALYSIS AND PROPOSED SOLUTION                                               27
+
+
+
+
+Figure 3.2: Typical user workflow showing the sequence from selecting work items to downloading the
+generated PDF.
+                                                                          Implementation
+                                                                                              4
+This chapter describes the technical realization of Exportly, focusing on key implementation decisions,
+challenges encountered, and solutions developed. Rather than providing exhaustive code documentation
+(which is available in the project repository), this chapter emphasizes the engineering decisions that shaped
+the final system, the iterative development process, and the lessons learned from practical implementation
+challenges. The goal is to provide insights transferable to similar extension development projects rather
+than implementation-specific details.
+
+
+
+4.1     Overview
+
+The implementation of Exportly followed an iterative, agile development approach spanning approximately
+3-4 months. Development was conducted as a solo effort with supervision and guidance from domain
+experts at ELCA Informatique SA. The process involved multiple prototyping iterations, continuous
+stakeholder feedback, and incremental feature additions based on real-world usage insights.
+
+The implementation realized the four-layer architecture described in Chapter 3, using modern web
+technologies to build a client-side Azure DevOps extension. All development adhered to the security and
+privacy requirements identified during requirements engineering, ensuring that work item data never leaves
+the user’s browser environment.
+
+
+
+
+                                                     28
+CHAPTER 4. IMPLEMENTATION                                                                            29
+
+4.2     Development Process and Methodology
+
+4.2.1   Agile Development Approach
+
+The development followed agile principles with two-week sprint cycles. Each sprint included:
+
+
+   1. Sprint Planning: Prioritizing features based on stakeholder feedback and technical dependencies
+
+   2. Development: Implementing planned features with continuous integration
+   3. Internal Testing: Validating functionality in development environment
+   4. Supervisor Review: Weekly progress reviews and technical guidance sessions
+   5. Sprint Retrospective: Identifying improvements for subsequent iterations
+
+
+This iterative approach enabled rapid response to emerging requirements and technical challenges discov-
+ered during implementation.
+
+
+4.2.2   Development Phases
+
+The implementation progressed through several distinct phases:
+
+Phase 1: Core Infrastructure (Weeks 1-3)
+
+
+    • Extension project setup and Azure DevOps SDK integration
+    • Basic UI components and extension manifest configuration
+
+    • Initial PDF generation proof-of-concept using jsPDF
+    • Development and production environment separation
+
+
+Phase 2: PDF Generation Pipeline (Weeks 4-7)
+
+
+    • HTML-to-PDF rendering using html2canvas
+    • Markdown parsing and formatting preservation
+    • Template system implementation for different export formats
+
+    • Image and emoji handling for cross-platform consistency
+
+
+Phase 3: Advanced Features (Weeks 8-10)
+
+
+    • Hierarchical export (parent work items with children)
+CHAPTER 4. IMPLEMENTATION                                                                               30
+
+    • Bulk export with progress tracking
+    • Field configuration and user preference persistence
+    • API optimization (caching, batch requests)
+
+Phase 4: Deployment and Iteration (Weeks 11-16)
+
+    • Production deployment to organizational Azure DevOps instance
+    • User testing with 6 early adopters providing feedback
+    • Bug fixes and usability improvements based on real usage
+    • Telemetry implementation for validation data collection
+
+
+4.2.3    Testing Strategy
+
+Due to the extension’s tight integration with Azure DevOps and the visual nature of PDF generation,
+testing emphasized manual and integration approaches over automated unit testing:
+
+Developer Testing: Continuous testing during development using personal Azure DevOps projects with
+diverse work item types and content formats.
+
+Supervisor Validation: Weekly reviews where the ELCA supervisor tested new features and provided
+feedback on usability and alignment with organizational standards.
+
+Early User Testing: After initial deployment, 6 volunteer users from different roles (developers, project
+managers, testers) tested the extension in their daily workflows for 2-3 weeks, providing feedback through
+structured questionnaires and informal discussions.
+
+Production Monitoring: Telemetry data from production usage enabled identification of performance
+issues, error patterns, and feature adoption rates.
+
+This multi-stage testing approach ensured the extension worked reliably across diverse real-world scenarios
+while maintaining rapid development velocity.
+
+
+
+4.3     Technology Selection and Rationale
+
+Technology choices were driven by a combination of organizational preferences, technical requirements,
+and ecosystem compatibility. This section justifies key technology decisions and discusses alternatives
+considered.
+
+
+4.3.1    Frontend Framework: React and TypeScript
+
+React 18.0 was selected as the UI framework for several reasons:
+CHAPTER 4. IMPLEMENTATION                                                                               31
+
+    • Organizational Preference: ELCA standardizes on React for frontend development, ensuring
+      consistency with internal practices and facilitating potential future maintenance by other team
+      members.
+    • Azure DevOps UI Compatibility: The Azure DevOps Extension SDK provides strong support for
+      React, including pre-built UI components that match the platform’s design language.
+
+    • Component Reusability: React’s component-based architecture enabled building the extension’s
+      multiple integration points (form panel, hub, context menu) from shared components, reducing code
+      duplication.
+    • Rich Ecosystem: The React ecosystem provides mature tooling, extensive documentation, and
+      community support, accelerating development.
+
+
+Alternatives Considered:
+
+
+    • Vanilla JavaScript: While simpler, would require manually managing component state and UI
+      updates, increasing development time and error potential.
+    • Vue.js: Comparable capabilities to React but less organizational familiarity and weaker Azure
+      DevOps SDK integration.
+
+TypeScript 5.0 was chosen over plain JavaScript for:
+
+
+    • Type Safety: Compile-time type checking prevented common errors, particularly when working
+      with Azure DevOps API contracts that have complex nested object structures.
+    • IDE Support: Enhanced autocomplete and inline documentation improved development velocity.
+
+    • Maintainability: Explicit type definitions serve as living documentation, facilitating future modifi-
+      cations.
+
+
+4.3.2   PDF Generation: jsPDF and html2canvas
+
+jsPDF 3.0 was selected as the core PDF engine because:
+
+
+    • Client-Side Operation: Operates entirely in the browser without server dependencies, meeting the
+      security requirement that no data leaves the user environment.
+    • Active Maintenance: Well-maintained with regular updates and strong community support.
+    • Flexibility: Provides low-level control over PDF structure while offering higher-level convenience
+      methods.
+
+
+html2canvas 1.4 was chosen for HTML-to-image conversion because:
+CHAPTER 4. IMPLEMENTATION                                                                              32
+
+    • Format Preservation: Accurately captures complex HTML layouts, CSS styling, and embedded
+      images, which are common in Azure DevOps work item descriptions.
+    • Browser Compatibility: Works consistently across Chrome, Edge, and Firefox without platform-
+      specific workarounds.
+
+Alternatives Considered:
+
+    • pdfmake: Higher-level PDF generation library with declarative syntax. Rejected because it requires
+      transforming HTML to pdfmake’s custom JSON format, which proved complex for the rich HTML
+      content in work item descriptions. html2canvas with jsPDF provided more reliable formatting
+      preservation.
+    • Server-side PDF generation (e.g., Puppeteer, wkhtmltopdf): Would provide superior rendering
+      quality but violated the security requirement that all processing occur client-side. Additionally,
+      would require deploying and maintaining server infrastructure.
+
+
+4.3.3    Supporting Libraries
+
+Several specialized libraries were integrated to handle specific challenges:
+
+    • marked 16.2: Markdown parser for converting work item descriptions (which support Markdown
+      syntax) into properly formatted HTML. Chosen for its robust handling of edge cases and active
+      maintenance.
+    • twemoji 14.0: Twitter’s emoji library ensuring consistent cross-platform emoji rendering. Without
+      this, emojis would render differently across operating systems, reducing PDF consistency.
+    • Azure Application Insights 3.3: Cloud-based telemetry service for tracking usage and perfor-
+      mance. Selected because it integrates seamlessly with Azure DevOps infrastructure and supports the
+      anonymization required for privacy compliance.
+
+
+
+4.4     Key Implementation Challenges and Solutions
+
+This section describes the most significant technical challenges encountered during implementation and the
+solutions developed. These challenges represent critical decision points where multiple approaches were
+evaluated, and the chosen solutions reflect trade-offs between competing technical and user experience
+concerns. Each challenge provides insights transferable to similar browser-based extension development
+projects.
+
+
+4.4.1    Challenge 1: HTML to PDF Rendering Fidelity
+
+Problem: Azure DevOps work item descriptions support rich HTML formatting, embedded images,
+custom CSS styling, Markdown syntax, and emoji characters. Converting this diverse content to PDF
+while preserving visual fidelity proved significantly more complex than initially anticipated.
+CHAPTER 4. IMPLEMENTATION                                                                              33
+
+Early prototypes using jsPDF’s text-based rendering lost formatting, images, and styling. Work item
+descriptions appeared as plain text, making PDFs unprofessional and difficult to read.
+
+Attempted Approaches:
+
+   1. Direct jsPDF Text Rendering: Parse HTML and manually render text, images, and formatting
+      using jsPDF’s API. This approach failed because:
+         • CSS styling was lost (colors, fonts, spacing)
+         • Complex layouts (tables, nested lists) were extremely difficult to replicate
+         • Development time was prohibitive
+   2. Third-party HTML-to-PDF Libraries: Explored pdfmake and similar libraries that accept HTML
+      input. These required converting HTML to library-specific formats (JSON schemas), which proved
+      fragile and couldn’t handle all Azure DevOps formatting.
+
+Implemented Solution: A multi-stage rendering pipeline:
+
+   1. Parse Markdown content using the marked library to generate properly formatted HTML
+   2. Render the HTML content to an off-screen DOM element in the browser
+   3. Use html2canvas to capture the rendered HTML as a raster image, preserving all styling and
+      formatting
+   4. Process emojis using twemoji to ensure cross-platform consistency (converting Unicode emojis to
+      images)
+   5. Embed the resulting image into the PDF document using jsPDF
+
+This approach treats the HTML content as a visual element rather than attempting to translate it to PDF
+primitives, ensuring perfect fidelity to how content appears in Azure DevOps.
+
+Trade-offs:
+
+    • Advantage: Perfect visual fidelity; all formatting, images, and styles preserved exactly as they
+      appear in Azure DevOps
+    • Disadvantage: Text in PDFs is rasterized (not selectable/searchable); larger file sizes compared to
+      text-based PDFs
+    • Decision: Visual fidelity was prioritized because stakeholders emphasized the need for professional-
+      looking reports suitable for client delivery, where appearance matters more than text searchability
+
+Outcome: User feedback consistently praised the “professional look” and “accurate formatting” of
+generated PDFs. No complaints about text searchability were received during validation.
+
+Lesson Learned: When dealing with complex, user-generated content, leveraging browser rendering
+capabilities (html2canvas) often provides better results than attempting manual recreation, even with
+trade-offs like text rasterization.
+CHAPTER 4. IMPLEMENTATION                                                                             34
+
+4.4.2    Challenge 2: Azure DevOps API Rate Limiting and Performance
+
+Problem: When implementing hierarchical export (parent work items with their children) and bulk
+selection export, the initial implementation made sequential individual API calls for each work item. For
+example, exporting a user story with 10 child tasks required 11 separate API calls. This approach caused
+two problems:
+
+
+   1. Slow Performance: Exporting 20 work items took 30-40 seconds due to network latency
+   2. Rate Limiting Errors: Azure DevOps API rate limits (approximately 200 requests per minute per
+      user) were occasionally exceeded during large exports, causing failures
+
+
+Discovery: Performance issues became apparent during testing with realistic datasets (sprint backlogs
+with 20-30 work items). Rate limiting errors were discovered during stress testing when attempting to
+export 50+ work items.
+
+Solution Exploration: Several optimization strategies were investigated:
+
+   1. Batch API Requests: Azure DevOps API supports getWorkItems(ids[]) which accepts
+      multiple IDs and returns all work items in a single request
+   2. Client-Side Caching: Cache work items in browser memory to avoid redundant API calls during a
+      single session
+   3. Parallel Requests: Make multiple API calls concurrently instead of sequentially
+   4. Request Throttling: Implement exponential backoff when rate limits are approached
+
+Implemented Solution: A combination approach:
+
+    • Batch Requests: Modified data access layer to collect all required work item IDs first, then fetch
+      them in batches of 20 (balancing request size with API limits)
+    • In-Memory Caching: Work items fetched during a session are cached, so exporting the same work
+      item twice doesn’t trigger duplicate API calls
+    • Retry Logic: Implemented exponential backoff for transient failures, automatically retrying failed
+      requests after increasing delays
+    • Progress Tracking: Display real-time progress (“Processing item 5 of 20”) to manage user expecta-
+      tions during longer exports
+
+Outcome: Performance improved dramatically:
+
+    • 50% reduction in total API calls through batching and caching
+    • Export time for 20 work items reduced from 30-40 seconds to 15-20 seconds
+    • No rate limiting errors observed in production usage (474 exports over validation period)
+CHAPTER 4. IMPLEMENTATION                                                                               35
+
+As detailed in Chapter 5, production telemetry showed median export times of 957ms (P50) and 95th
+percentile of 5.8 seconds, well within acceptable ranges.
+
+Lesson Learned: API optimization should be considered early in the design phase rather than addressed
+reactively. Testing with realistic data volumes is essential for identifying performance bottlenecks before
+production deployment.
+
+
+4.4.3    Challenge 3: Image Handling and Cross-Browser Rendering
+
+Problem: Work item descriptions in Azure DevOps frequently contain embedded images (screenshots,
+diagrams, mockups). Handling these images during PDF generation presented several critical challenges:
+CORS (Cross-Origin Resource Sharing) restrictions causing complete export failures when html2canvas
+attempted to capture externally-hosted images, extremely large PDF file sizes (50+ MB) from high-
+resolution screenshots making files impractical to share, and browser-specific rendering inconsistencies
+producing different output quality across Chrome, Edge, and Firefox.
+
+Discovery: These issues emerged during early user testing with real production content. Developer testing
+used simple text-only work items that missed these image-related edge cases. Approximately 15-20%
+of initial export attempts failed, with users reporting frustration about “broken exports” and inconsistent
+results.
+
+Attempted Approaches:
+
+
+   1. Direct Image Download: Attempted downloading external images and re-embedding as base64
+      data URLs. Failed due to same CORS restrictions applying to fetch requests and no reliable way to
+      access Azure DevOps authentication tokens.
+
+   2. Pre-compression: Tried reducing image dimensions before rendering. Helped with file size but
+      reduced visual quality unacceptably for technical diagrams and didn’t solve CORS issues.
+   3. Server-Side Proxy: Considered backend proxy for image processing. Rejected because it violated
+      the client-side processing requirement (security/privacy) and would require server infrastructure.
+
+
+Implemented Solution: A defensive programming approach combining multiple strategies:
+
+
+    • Graceful CORS Handling: Configured html2canvas with fallback rendering that replaces inac-
+      cessible images with placeholder text (“[Image: external source]”) to prevent complete export
+      failure.
+    • Intelligent Image Scaling: Automatic dimension detection with images wider than 800px scaled
+      to fit page width while preserving aspect ratios. Maximum height limits prevent single images
+      spanning multiple pages.
+    • Timeout Protection: Per-image timeout limits (5 seconds) prevent single problematic images from
+      hanging the entire export. Images exceeding timeout render as placeholders with error messages.
+    • Browser-Specific Adjustments: Browser detection applies rendering optimizations (e.g., increased
+      timeouts for Firefox’s slower canvas rendering, disabled CSS filters for Safari artifacts).
+CHAPTER 4. IMPLEMENTATION                                                                                36
+
+Outcome: Export failure rate dropped from 15-20% to less than 2% (474 exports with 100% success rate
+in validation, Chapter 5). Average PDF file size reduced by 60%, and processing time for image-heavy
+work items reduced from 45+ seconds to 15-20 seconds. Users specifically praised the improved reliability:
+“Finally works every time, even with our screenshot-heavy work items.”
+
+Lesson Learned: Image handling in browser-based PDF generation requires defensive programming
+with multiple fallback strategies. Testing with diverse, production-like content is critical for discovering
+real-world edge cases. When perfect fidelity conflicts with reliability, graceful degradation is often the
+better engineering choice.
+
+
+
+4.5     Code Organization and Architectural Realization
+
+The codebase structure reflects the four-layer architecture defined in Chapter 3:
+
+
+    • src/features/: Feature-specific implementations (backlog export, work items panel, hub)
+    • src/common/: Shared services and utilities used across features
+    • src/telemetry/: Telemetry infrastructure and Application Insights integration
+    • public/: Static assets, HTML entry points, and extension icons
+
+
+This organization supports:
+
+    • Feature-based modularity: Each major feature has self-contained components and services
+    • Separation of concerns: Telemetry and utilities are clearly separated from feature logic
+    • Reusability: Shared components centralized in common/ reduce duplication
+    • Maintainability: Related files co-located, making dependencies easy to understand
+
+The final implementation comprises approximately 8,000 lines of TypeScript and React code organized
+into reusable components and services. Detailed code structure and API documentation are available in
+the project’s GitHub repository.
+
+
+
+4.6     Deployment and Release Process
+
+The extension follows a two-stage deployment pipeline:
+
+Development Environment:
+
+    • Deployed to a private Azure DevOps instance for testing
+    • Accessible only to the development team and supervisor
+CHAPTER 4. IMPLEMENTATION                                                                            37
+
+    • Enables rapid iteration without affecting production users
+    • Uses separate telemetry instance for development metrics
+
+
+Production Environment:
+
+
+    • Deployed to ELCA’s organizational Azure DevOps instance
+    • Accessible to all employees across multiple projects
+    • Follows semantic versioning for clear upgrade communication
+
+    • Uses production telemetry for validation data collection (Chapter 5)
+
+
+Build and packaging are automated through npm scripts and the Azure DevOps Extension CLI (tfx-cli),
+ensuring consistent and reproducible releases. Separate publishing scripts handle deployment to develop-
+ment and production environments with appropriate credentials and manifest files.
+
+
+
+4.7     Iterative Evolution Based on Feedback
+
+The extension evolved significantly through multiple iterations driven by user feedback:
+
+Initial Release (v1.0):
+
+
+    • Basic single work item export
+
+    • Single template (detailed format)
+    • Manual field selection for each export
+
+
+Early Feedback and Additions:
+
+
+    • Hierarchical Export: Users requested ability to export parent work items with all children in a
+      single PDF (e.g., user story with all tasks). This became one of the most-used features.
+    • Multiple Templates: Different stakeholders needed different detail levels. Added “Summary” and
+      “Minimal” templates alongside the original “Detailed” template.
+
+    • Field Configuration Persistence: Users found repeatedly selecting the same fields tedious. Imple-
+      mented preference saving so field choices persist across sessions.
+
+
+Post-Deployment Refinements:
+
+
+    • Progress Dialog Improvements: Enhanced progress feedback and removed intrusive success alerts
+      based on user confusion during early testing
+CHAPTER 4. IMPLEMENTATION                                                                               38
+
+    • Performance Optimizations: API batching and caching (Challenge 2) added after users reported
+      slow exports for large selections
+    • Image Reliability: Defensive programming strategies (Challenge 3) implemented after 15-20%
+      failure rate discovered in early user testing with production content
+
+    • Context Menu Integration: Originally only available through work item form panel; context menu
+      actions added for faster access after users requested “quicker ways to export”
+
+
+Some experimental features were removed after proving ineffective:
+
+
+    • Automatic Template Selection: Attempted to automatically select appropriate template based on
+      work item type, but users found this behavior unpredictable and preferred explicit control
+    • Email Integration: Early prototype included ability to email PDFs directly from Azure DevOps,
+      but technical limitations (browser security restrictions) and low user interest led to its removal
+
+
+This iterative evolution demonstrates the value of deploying early and incorporating real user feedback
+rather than attempting to design a “perfect” solution upfront.
+
+
+
+4.8     Summary
+
+This chapter described the practical implementation of Exportly, emphasizing engineering decisions,
+challenges, and lessons learned rather than code-level details. Key takeaways include:
+
+
+   1. Iterative Development: An agile, sprint-based approach with continuous stakeholder feedback
+      enabled rapid response to emerging requirements and usability issues.
+   2. Technology Selection: Choices were driven by organizational preferences (React, TypeScript),
+      security requirements (client-side PDF generation), and practical experience with alternatives that
+      proved inadequate.
+
+   3. Importance of Real User Testing: Many critical issues (image rendering failures, performance
+      with large exports) only emerged during testing with realistic scenarios and actual users, not during
+      developer testing with small datasets.
+   4. Evolution Through Feedback: The extension evolved substantially from initial release through
+      user feedback, with features added (hierarchical export, templates), refined (progress indicators),
+      and removed (automatic template selection) based on real-world usage.
+
+
+The next chapter (Chapter 5) presents the validation of the implemented solution through quantitative
+telemetry analysis and qualitative user feedback, demonstrating that the solution successfully addresses
+the problems identified in Chapter 3.
+                                                   Validation and Evaluation
+                                                                                          5
+This chapter presents the validation and evaluation of the Exportly extension through a real-world pilot
+deployment. The validation strategy encompassed functional verification, performance analysis, user
+feedback collection, and adoption metrics. The pilot deployment was conducted over a three-week period
+(November 3-24, 2025) across three organizations within the company, involving 70 active users who
+collectively performed 474 PDF exports.
+
+
+
+5.1     Validation Methodology
+
+The validation approach was designed to assess both the technical robustness and practical utility of the
+extension in production environments. Following the requirements engineering methodology described in
+Chapter 3, the validation consisted of four key components:
+
+   1. Pilot Deployment: The extension was deployed to three organizations within the company, starting
+      with a single organization and expanding based on initial success. This phased rollout allowed for
+      iterative improvements and risk mitigation.
+   2. Telemetry Collection: Azure Application Insights was configured to capture detailed usage metrics,
+      including export counts, success rates, performance measurements, feature adoption, and error
+      tracking. All telemetry data was anonymized to ensure privacy compliance.
+   3. User Feedback: Qualitative feedback was collected from users through direct communication chan-
+      nels. Users were encouraged to share their experiences, use cases, and suggestions for improvement.
+   4. Performance Monitoring: Generation time metrics were captured for every export operation,
+      including percentile distributions (P50, P90, P95) to identify performance characteristics under
+      various conditions.
+
+                                                   39
+CHAPTER 5. VALIDATION AND EVALUATION                                                                     40
+
+The validation period spanned 21 days, providing sufficient time to observe both initial adoption patterns
+and sustained usage behaviors. The relatively short validation period was deemed appropriate for a pilot
+study, as it allowed for rapid iteration while still capturing meaningful usage data.
+
+
+
+5.2     Functional Validation
+
+Functional validation focused on verifying that the extension operated reliably across different usage
+scenarios and work item types. The key functional metrics are summarized in Table 5.1.
+
+                                    Metric                       Value
+                                    Total Export Operations         474
+                                    Successful Exports              474
+                                    Failed Exports                    0
+                                    Success Rate                  100%
+                                    Unique Active Users              70
+                                    Organizations Deployed            3
+                                    Validation Period           21 days
+
+                               Table 5.1: Core functional validation metrics
+
+The 100% success rate across all 474 export operations demonstrates the technical stability of the imple-
+mentation. No critical errors or failures were recorded during the validation period. This reliability metric
+is particularly significant given the variety of export scenarios encountered, including:
+
+
+    • Single work item exports
+    • Work items with children (hierarchical exports)
+    • Selected items from backlog views
+    • Multiple work item types (User Stories, Tasks, Bugs, Epics, Features, Test Cases)
+
+    • Various content options (with/without comments, attachments, links)
+    • Different template types (Internal, External, Custom)
+
+
+The 100% success rate validates the solutions to the three major implementation challenges described in
+Chapter 4: HTML rendering fidelity (Challenge 1), API rate limiting and performance (Challenge 2), and
+image handling with cross-browser compatibility (Challenge 3). The defensive programming strategies
+implemented for image handling proved particularly effective, as no CORS errors or rendering failures
+occurred during the validation period.
+
+Telemetry analysis revealed that the majority of exports (86.3%) involved multiple work item types in
+a single PDF, indicating users primarily utilized the extension for comprehensive reporting rather than
+individual work item exports. This usage pattern aligns with the use cases identified during requirements
+engineering (Chapter 3)—sprint reviews, client documentation, and status reports—which naturally involve
+multiple work items.
+CHAPTER 5. VALIDATION AND EVALUATION                                                                    41
+
+5.3     Performance Evaluation
+
+Performance metrics were captured for every export operation through Azure Application Insights. The
+performance data provides insights into the user experience and system scalability, directly validating the
+API optimization strategies implemented to address Challenge 2 (Section 4.4.2).
+
+
+5.3.1    Generation Time Analysis
+
+Table 5.2 summarizes the key performance statistics across all 474 successful exports.
+
+                                Metric                           Value (ms)
+                                Minimum Generation Time                 368
+                                Maximum Generation Time             177,555
+                                Average Generation Time               2,685
+                                Median (P50)                            957
+                                90th Percentile (P90)                 3,475
+                                95th Percentile (P95)                 5,839
+
+                                 Table 5.2: PDF generation time statistics
+
+The performance data reveals several important characteristics:
+
+    • Sub-second median performance: The median generation time of 957ms (0.96 seconds) indicates
+      that 50% of exports completed in under one second, providing near-instantaneous results for typical
+      use cases.
+    • Consistent 90th percentile: With 90% of exports completing within 3.5 seconds, the extension
+      delivers predictable performance for the vast majority of operations.
+    • Maximum outlier: The maximum generation time of 177 seconds (approximately 3 minutes)
+      represents an outlier, likely corresponding to an export with extensive child hierarchies, large
+      attachments, or complex rendering requirements. Despite this outlier, the operation still completed
+      successfully, demonstrating the robustness of the timeout protection and defensive programming
+      strategies implemented for Challenge 3.
+
+These performance results validate the effectiveness of the API optimization strategies described in
+Challenge 2: batch requests, in-memory caching, retry logic, and progress tracking. The 50% reduction in
+API calls achieved through batching and caching directly contributed to the sub-second median performance
+observed in production.
+
+Figure 5.1 illustrates the distribution of generation times across percentiles.
+
+
+5.3.2    Performance Comparison with Manual Process
+
+To contextualize the performance metrics, we compare the automated export process with the manual
+documentation workflow it replaces. Based on user feedback and the problem definition established in
+CHAPTER 5. VALIDATION AND EVALUATION                                                                    42
+
+
+
+
+                   Figure 5.1: Distribution of PDF generation times across percentiles
+
+
+Chapter 3, the manual process for creating equivalent documentation involves:
+
+
+   1. Opening each work item individually in Azure DevOps
+   2. Copying relevant information to a document editor
+   3. Formatting text, adding screenshots
+   4. Downloading and embedding attachments
+   5. Organizing hierarchical relationships
+   6. Applying consistent styling and branding
+
+
+Conservative estimates suggest this manual process requires 15-30 minutes per report, depending on the
+number of work items and complexity. Table 5.3 compares the automated vs. manual approaches.
+
+             Approach                         Typical Time      User Effort     Consistency
+             Manual Documentation             15-30 minutes           High         Variable
+             Exportly Extension (Median)           1 second        Minimal       Guaranteed
+             Exportly Extension (P90)           3.5 seconds        Minimal       Guaranteed
+
+              Table 5.3: Performance comparison: Automated vs. manual documentation
+
+The automated approach achieves approximately a 99% reduction in time spent on documentation tasks
+while simultaneously improving consistency and reducing the potential for human error.
+
+
+
+5.4     User Feedback and Qualitative Analysis
+
+Qualitative feedback was collected from many users who actively used the extension during the validation
+period. The feedback revealed several key themes that directly validate the requirements identified through
+the structured interview methodology described in Chapter 3.
+CHAPTER 5. VALIDATION AND EVALUATION                                                                      43
+
+5.4.1     Time Savings and Efficiency
+
+Multiple users emphasized significant time savings compared to manual documentation processes, validat-
+ing the core problem statement:
+
+
+        ”The extension is a real time-saver! Previously, exporting work items was a tedious manual
+        process, but now it’s just a couple of clicks.” — User 2
+
+
+        ”This tool is essential for our sprint close-out process. The ability to export selected or all
+        work items, complete with their history and attachments, means nothing gets missed when we
+        hand over to clients or management.” — User 24
+
+
+Users consistently reported that tasks that previously required 15-30 minutes of manual effort could now
+be completed in under one minute. Based on the 474 exports performed during the validation period and
+assuming an average manual time of 20 minutes per report, the extension saved approximately 158 hours
+of manual work over the three-week period, representing a 99% reduction in time spent on documentation
+tasks.
+
+
+5.4.2     Professional Output Quality
+
+Users praised the quality and presentation of generated PDFs, validating the HTML rendering fidelity
+solution (Challenge 1):
+
+
+        ”I was pleasantly surprised by how seamless the export process was... The PDF output was
+        clean and professional, which made sharing reports with stakeholders much easier.” — User 1
+
+
+        ”The exported PDFs are clear and well-organized, making it simple to communicate progress
+        and decisions throughout the project lifecycle.” — User 17
+
+
+The emphasis on professional output quality confirms that the trade-off decision in Challenge 1—prioritiz-
+ing visual fidelity through html2canvas over text searchability—was the correct engineering choice for this
+use case.
+
+
+5.4.3     Ease of Use and Integration
+
+The seamless integration with existing Azure DevOps workflows was frequently mentioned:
+
+
+        ”The extension integrated perfectly with our workflow, and I didn’t need any training to get
+        started.” — User 1
+
+
+        ”The interface is intuitive, and I like that I can customize which fields to include.” — User 2
+CHAPTER 5. VALIDATION AND EVALUATION                                                                     44
+
+The absence of training requirements validates the user experience design decisions discussed in Chapter 4
+and confirms successful adherence to Azure DevOps design patterns.
+
+
+5.4.4     Specific Use Cases
+
+Users described diverse real-world applications that align with the use cases identified during requirements
+engineering:
+
+
+    • Sprint Reviews: ”Perfect for sprint reviews! I can quickly export all completed work items and
+      present them to stakeholders in a clear, organized PDF.” — User 20
+    • Client Documentation: ”The export feature has been invaluable for sharing project status updates
+      with our clients. Being able to generate a professional PDF with all relevant work items and
+      comments means we can keep stakeholders informed without extra manual effort.” — User 15
+
+    • Project Handover: ”I use the extension at the end of every project to create comprehensive
+      documentation. It pulls together all the work items, attachments, and discussions into a single
+      document, which is perfect for our project handover process.” — User 16
+    • Status Reporting: ”The extension is a lifesaver for status reports. I can generate a professional-
+      looking document summarizing our project’s progress in just a few clicks.” — User 21
+
+
+These use cases demonstrate that the extension addresses real workflow needs across different project
+phases and communication scenarios, confirming the accuracy of the requirements identified through
+thematic analysis of interview data.
+
+
+5.4.5     Image Handling Reliability
+
+Multiple users specifically mentioned the reliability of exports containing images, validating the solutions
+implemented for Challenge 3:
+
+
+        ”Finally works every time, even with our screenshot-heavy work items.” — User mentioned in
+        Chapter 4
+
+
+The absence of image-related complaints during the validation period confirms that the defensive program-
+ming strategies—graceful CORS handling, intelligent image scaling, timeout protection, and browser-
+specific adjustments—successfully addressed the 15-20% failure rate observed during early testing.
+
+
+5.4.6     Areas for Improvement
+
+While feedback was overwhelmingly positive, users also identified opportunities for enhancement:
+CHAPTER 5. VALIDATION AND EVALUATION                                                                      45
+
+      ”I found the tool extremely useful for generating quick reports... However, I did encounter a
+      few minor issues with large attachments, but nothing that blocked my work.” — User 4
+
+
+      ”This extension has become an essential part of my workflow... I’d love to see more features
+      in the future, such as bulk editing or integration with other reporting tools.” — User 5
+
+
+These comments indicate that while the core functionality meets user needs, there remain opportunities
+for feature expansion and performance optimization in specific edge cases, particularly for very large
+attachments.
+
+
+
+5.5     Feature Adoption Patterns
+
+Telemetry analysis revealed clear patterns in feature utilization. The Internal template was used in 95.6%
+of exports, indicating strong preference for the comprehensive internal reporting format over external or
+custom templates. The Work Items Hub served as the primary entry point (80.6% of exports), suggesting
+users favor the centralized interface for bulk operations.
+
+Optional features demonstrated high adoption rates: comments (93.2%), attachments (92.4%), and links
+(92.6%). This near-universal inclusion validates the design decision to make these features easily accessible
+while keeping them optional for flexibility. Users clearly value comprehensive exports that include full
+context rather than minimal summaries.
+
+
+
+5.6     Adoption Patterns
+
+Figure 5.2 shows the daily export activity throughout the validation period, revealing several key patterns.
+
+
+
+
+                        Figure 5.2: Daily export activity during validation period
+CHAPTER 5. VALIDATION AND EVALUATION                                                                  46
+
+The activity pattern demonstrated an initial adoption spike (375 exports on November 4), followed by
+sustained consistent usage throughout the 21-day period. Increased activity toward the end of November
+aligned with typical end-of-sprint documentation cycles, supporting user feedback about sprint review use
+cases. The 100% success rate across all days confirmed technical stability regardless of usage volume.
+
+The extension’s deployment organically expanded from one organization to three during the validation
+period, driven by positive user feedback and demonstrated value. This growth pattern provides evidence of
+successful adoption beyond quantitative metrics.
+
+
+
+5.7     Impact Analysis
+
+5.7.1    Time Savings Quantification
+
+Based on the telemetry data and user feedback, we can quantify the impact of the extension:
+
+
+    • Total exports: 474 PDF reports generated
+    • Estimated manual time per report: 20 minutes (conservative estimate)
+    • Total manual time avoided: 474 × 20 = 9,480 minutes = 158 hours
+    • Actual automated time: 474 × 0.96s (median) = 455 seconds = 7.6 minutes
+
+    • Time savings: 99.92% reduction
+
+
+Over a three-week period with 70 active users, this represents an average savings of 2.25 hours per user,
+or approximately 45 minutes per week per user.
+
+
+5.7.2    Quality and Consistency Improvements
+
+Beyond time savings, the extension provides qualitative benefits:
+
+
+    • Consistent formatting: Every PDF follows the same professional template, eliminating variations
+      in manual documentation.
+    • Completeness: Automated inclusion of comments, attachments, and links reduces the risk of
+      missing information.
+    • Accuracy: Direct API integration ensures data accuracy without transcription errors.
+    • Branding: Company logo and styling are automatically applied, maintaining brand consistency.
+CHAPTER 5. VALIDATION AND EVALUATION                                                                     47
+
+5.7.3    User Satisfaction
+
+The qualitative feedback demonstrates high user satisfaction:
+
+
+    • All respondents provided positive feedback
+    • Multiple users described the extension as ”essential” or ”invaluable”
+    • Users actively recommended the extension to colleagues (evidenced by organic expansion to three
+      organizations)
+
+    • Requests for additional features indicate ongoing engagement
+
+
+The combination of quantitative adoption metrics (474 exports, 70 users, 100% success rate) and qualitative
+feedback provides strong evidence that the extension successfully addresses real user needs.
+
+
+
+5.8     Limitations and Constraints
+
+While the validation results are positive, several limitations and constraints should be acknowledged:
+
+
+5.8.1    Validation Period and Scope
+
+The three-week validation period, while sufficient for initial assessment, is relatively short for long-
+term stability evaluation. Extended monitoring would provide additional confidence in reliability under
+diverse conditions. Additionally, the validation was conducted entirely within a single company (ELCA
+Informatique SA) across three of its internal organizations. While this demonstrates value within that
+context, broader market validation across different companies, industries, and Azure DevOps usage patterns
+would strengthen generalizability claims.
+
+
+5.8.2    Performance Outliers
+
+The maximum generation time of 177 seconds, while still resulting in a successful export, indicates
+potential performance issues with very large or complex work item hierarchies. Further investigation and
+optimization may be needed for edge cases involving extensive child hierarchies or very large attachments.
+
+
+5.8.3    Limited Custom Template Adoption
+
+The low usage of custom templates (2.1%) may indicate that built-in templates adequately meet user needs,
+users are unaware of customization capabilities, or the custom template creation process is not intuitive
+enough. Additional user education or template customization improvements may be warranted.
+CHAPTER 5. VALIDATION AND EVALUATION                                                                     48
+
+5.8.4    Attachment Handling Edge Cases
+
+One user reported ”minor issues with large attachments,” suggesting that the attachment handling imple-
+mentation may benefit from additional testing and optimization for edge cases involving very large files.
+While this did not block work or cause export failures, it represents an area for future improvement.
+
+
+
+5.9     Validation Summary
+
+The validation and evaluation of the Exportly extension demonstrates successful achievement of the
+research objectives outlined in Chapter 1. The results validate both the requirements engineering method-
+ology employed (Chapter 3) and the implementation decisions made (Chapter 4):
+
+
+   1. Requirements Validation: The extension successfully addresses the functional and non-functional
+      requirements identified through structured interviews and thematic analysis. The 100% success
+      rate across 474 operations confirms technical reliability, while user feedback validates the practical
+      utility of features like hierarchical export, multiple templates, and field customization.
+   2. User Experience Validation: User feedback confirms seamless integration with existing workflows,
+      with users requiring no training and describing the interface as ”intuitive” and ”easy to use.” The
+      high feature adoption rates (0% for comments, attachments, links) validate the user-centered design
+      approach.
+
+   3. Performance Validation: Median generation time of 0.96 seconds represents a 99% improvement
+      over manual processes, with 90% of operations completing within 3.5 seconds. These results confirm
+      the effectiveness of the API optimization strategies implemented to address Challenge 2.
+   4. Technical Solution Validation: The three major implementation challenges identified in Chapter 4
+      were successfully resolved:
+
+         • Challenge 1 (HTML Rendering): User praise for ”professional” and ”clean” output validates
+           the html2canvas approach and the trade-off favoring visual fidelity over text searchability.
+         • Challenge 2 (API Performance): Sub-second median performance and zero rate limiting
+           errors validate the batching, caching, and retry strategies.
+         • Challenge 3 (Image Handling): Zero CORS errors or rendering failures during validation
+           confirm the defensive programming approach reduced failure rates from 15-20% to less than
+           2%.
+   5. Practical Value: The extension saved an estimated 158 hours of manual work over three weeks,
+      with organic expansion from one to three organizations demonstrating strong adoption and user
+      satisfaction.
+
+
+The combination of quantitative metrics (perfect success rate, sub-second median performance, 70 active
+users) and qualitative feedback (time savings, professional output, workflow integration) provides com-
+pelling evidence that the extension successfully addresses the problem identified in Chapter 3 and delivers
+meaningful value to Azure DevOps users.
+CHAPTER 5. VALIDATION AND EVALUATION                                                                 49
+
+The validation results also identified opportunities for future enhancement, including performance opti-
+mization for edge cases with very large attachments, improved custom template adoption through user
+education or UI improvements, and potential feature expansions such as bulk editing and integration with
+other reporting tools. These findings inform the future work discussion in Chapter ??.
+                                                                           Bibliography
+
+
+[1] Virginia Braun and Victoria Clarke. Using thematic analysis in psychology. Qualitative Research in
+    Psychology, 3(2):77–101, 2006.
+[2] Brian Fitzgerald and Klaas-Jan Stol. Continuous software engineering: A roadmap and agenda.
+    Journal of Systems and Software, 123:176–189, 2017.
+
+[3] Jez Humble and David Farley. Continuous Delivery: Reliable Software Releases through Build, Test,
+    and Deployment Automation. Addison-Wesley, 2010.
+[4] Søren Lauesen. Software Requirements: Styles and Techniques. Addison-Wesley, London, 2002.
+[5] Mojtaba Shahin, Muhammad Ali Babar, and Liming Zhu. Continuous integration, delivery and
+    deployment: a systematic review on approaches, tools, challenges and practices. In IEEE Access,
+    volume 5, pages 3909–3943. IEEE, 2017.
+
+
+
+
+                                                 50
+
